@@ -286,6 +286,144 @@ signals and keeps an almost constant SNR as the level changes, which is what a
 telephone conversation needs. At high levels it is worse than 13 bits, but
 still more than adequate for speech.
 
+## Finite-precision arithmetic {#sec-finite-precision}
+
+Quantization does not end at the converter. Every product and every stored
+value inside a processor has a finite number of bits too.
+
+### Number formats
+
+::: {#def-fixed-point}
+## Fixed-point format
+
+In the two's complement format $\mathrm{Q}m.n$ a word of $1 + m + n$ bits holds
+an integer $I$ with $-2^{m+n} \le I < 2^{m+n}$ and represents the number
+$I\,2^{-n}$.
+:::
+
+The numbers are equally spaced, with step $\Delta = 2^{-n}$, over the range
+$[-2^m, 2^m)$. The common Q15 (that is, Q0.15) covers $[-1, 1)$ in 16 bits.
+**Floating point** stores a sign, a significand and an exponent, so the spacing
+grows with the number: rounding to the nearest value has a small *relative*
+error, at most $2^{-24}$ in single precision and $2^{-53}$ in double precision,
+for numbers in the normal range [@goldberg1991]. Floating point frees the
+programmer from scaling; fixed point is cheaper in hardware and energy, and is
+what many microcontrollers, converters and FPGAs use.
+
+```{python}
+for value in [1.0, 1000.0, 1e6]:
+    print(f"spacing of float32 numbers near {value:>9g}: "
+          f"{np.spacing(np.float32(value)):.1e}")
+
+acc = np.float32(0)
+for _ in range(100_000):
+    acc += np.float32(0.1)
+print(f"0.1 added 100,000 times in float32: {acc:.2f}")
+assert abs(acc - 10_000) > 1
+```
+
+### Overflow
+
+A sum of two Q15 numbers may not fit in Q15. Hardware then either **wraps
+around**, keeping the low bits, or **saturates**, returning the largest or
+smallest number. Wrapping turns a large positive value into a large negative
+one, which is far worse than clipping. Yet it has a useful property.
+
+::: {#prp-wraparound}
+## Intermediate overflows cancel
+
+Add integers in $b$-bit two's complement arithmetic with wraparound. If the
+exact value of the final sum is in the range $[-2^{b-1}, 2^{b-1})$, the computed
+result is exact, even if some partial sums overflowed.
+:::
+
+::: {.proof}
+Wrapping replaces a number by the one in the range that differs from it by a
+multiple of $2^b$. So every partial result is congruent modulo $2^b$ to the
+exact partial sum, and so is the final one. Two numbers of the range that are
+congruent modulo $2^b$ are equal.
+:::
+
+For a filter, the output is bounded by $|y[n]| \le \max|x|\sum_k|h[k]|$
+(@thm-bibo). Scaling the input so that this bound fits in the format rules out
+overflow; the margin kept for this is called **headroom**.
+
+```{python}
+terms = np.array([30000, 20000, -25000], dtype=np.int16)
+total = np.int16(0)
+for t in terms:
+    total = np.add(total, t, dtype=np.int16)        # wraps around
+    print(f"add {t:6d} -> {total:6d}")
+assert total == 25000
+```
+
+### Rounding noise and limit cycles
+
+Rounding the result of each product adds an error that behaves, for busy
+signals, like the noise of @def-quantization-noise-model. In a recursive filter
+the error is fed back. For $y[n] = a\,y[n - 1] + x[n]$ with $|a| < 1$ and one
+rounding per sample, the error passes through $g[n] = a^nu[n]$, so its variance
+at the output is
+$$
+\frac{\Delta^2}{12}\sum_{n \ge 0}a^{2n} = \frac{\Delta^2}{12(1 - a^2)},
+$$
+large when the pole is close to the unit circle.
+
+With little or no input the model fails, and the nonlinearity of rounding shows.
+
+::: {#prp-limit-cycle}
+## Zero-input limit cycles
+
+Let $y[n] = \mathcal{Q}(a\,y[n - 1])$, where $\mathcal{Q}$ rounds to the nearest
+integer and $0 < |a| < 1$. If the integer $y[n - 1]$ satisfies
+$|y[n - 1]|\,(1 - |a|) < \tfrac12$, then $|y[n]| = |y[n - 1]|$: the output never
+decays to zero from such a value.
+:::
+
+::: {.proof}
+The distance between $|a\,y[n - 1]|$ and the integer $|y[n - 1]|$ is
+$|y[n - 1]|(1 - |a|) < \tfrac12$, so $|y[n - 1]|$ is the nearest integer to
+$|a\,y[n - 1]|$. Induction on $n$ does the rest.
+:::
+
+Without rounding the output would tend to zero. With it, the filter holds a
+constant value or, for $a < 0$, oscillates: a **limit cycle**, audible as a
+faint tone in the silence.
+
+```{python}
+#| label: fig-limit-cycle
+#| fig-cap: "Zero-input response of a first-order recursion with rounding to integers (dots) and without it (lines). The rounded filter gets stuck: at a constant for a = 0.95 and alternating for a = -0.95."
+fig, axes = plt.subplots(1, 2, figsize=(7, 2.6), sharey=True)
+for ax, a in zip(axes, [0.95, -0.95]):
+    exact, rounded = [100.0], [100]
+    for _ in range(100):
+        exact.append(a * exact[-1])
+        rounded.append(int(np.round(a * rounded[-1])))
+    ax.plot(exact, lw=0.8)
+    ax.plot(rounded, ".", ms=3)
+    ax.set_title(f"a = {a}", fontsize=10); ax.set_xlabel("n")
+    print(f"a = {a:5}: last outputs {rounded[-4:]}")
+    assert abs(rounded[-1]) == abs(rounded[-2]) > 0
+
+# rounding noise with a busy input
+a, step = 0.95, 2.0 ** -12
+x_fp = np.random.default_rng(5).uniform(-0.04, 0.04, 100_000)
+y_q = np.empty_like(x_fp)
+state = 0.0
+for i, v in enumerate(x_fp):
+    state = np.round((a * state + v) / step) * step
+    y_q[i] = state
+noise = y_q - signal.lfilter([1], [1, -a], x_fp)
+model = step**2 / (12 * (1 - a**2))
+print(f"rounding noise power: measured {noise.var():.2e}, model {model:.2e}")
+assert 0.8 < noise.var() / model < 1.2
+plt.show()
+```
+
+The remedies are more bits for the state than for the signal, adding dither,
+and the second-order sections of @sec-filter-design, ordered and scaled with
+care.
+
 ## A/D converters
 
 An **analog-to-digital converter** (ADC) samples and quantizes. In front of it
@@ -444,6 +582,10 @@ plt.ylim(1e-9, 1e-1); plt.legend(); plt.show()
   behave like noise again.
 - $\mu$-law companding keeps the SNR nearly constant over a wide range of levels;
   8-bit $\mu$-law telephony matches 13-bit uniform quantization for soft signals.
+- Inside the processor, fixed-point numbers have a uniform step and a limited
+  range; floating point has a bounded relative error. Wraparound overflows
+  cancel if the final result fits (@prp-wraparound), and rounding inside a
+  recursion adds noise and can sustain limit cycles (@prp-limit-cycle).
 - Flash ADCs compare against all thresholds at once; SAR ADCs perform a binary
   search with one comparator.
 - A zero-order-hold DAC multiplies the spectrum by $\operatorname{sinc}(fT)$
@@ -484,3 +626,8 @@ See @sec-solution-12 for a worked solution.
    $x[n] = \cos(\omega_0 n)$ for $\omega_0 = 0.1$ and $B = 4, 8, 12, 16$.
    Compare the result with $6.02B + 1.76$ dB. What happens with amplitude
    $0.1$ instead of 1? Express the loss in dB as a function of the amplitude.
+9. **Q15 multiplication.** Write the product of two Q15 numbers using integers
+   only, with rounding and saturation. Which single pair of inputs overflows?
+10. **Order of the sections.** Run the 10th-order Butterworth filter of
+    @sec-filter-design with rounding after each second-order section, in two
+    different orders of the sections, and compare the output noise.

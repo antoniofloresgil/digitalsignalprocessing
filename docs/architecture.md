@@ -376,3 +376,19 @@ Plan and findings in `docs/plan-editorial-2.md`.
 - **Never start a line of a list item with `@label.` or `@label)`**: Pandoc
   reads it as an example list and renders a spurious numbered sublist.
 - **Code lines** are kept within 90 columns where the language allows it.
+
+## 2026-12-24: time domain, real time, finite precision and images
+
+Gaps found by comparing the contents with @smith1997 (dspguide.com). Only the
+choice of topics is borrowed; that book is free to read but not openly licensed,
+so no text, figure or code is taken from it.
+
+- Step response and real-time execution are in chapter 7, the time-domain cost
+  of sharp IIR filters in chapter 9, and finite-precision arithmetic in
+  chapter 12, after the noise model it relies on.
+- **New chapter 14, "Images"**, alone in a new Part V: 2-D convolution, 2-D DFT,
+  resizing and the baseline JPEG idea. The three projects are now chapters
+  15-17 in Part VI; earlier entries here use the old numbers 14-16.
+- The test image is drawn by code, so the repository carries no picture files.
+  Pillow (already a dependency) is used only to check our transform and
+  quantization against a complete JPEG encoder; entropy coding is not built.

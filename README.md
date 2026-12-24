@@ -17,7 +17,7 @@ numbers, Fourier analysis, the z-transform) are introduced from scratch.
   [guitar recording](chapters/data/guitar-e4.wav).
 - [Selected exercise solutions](appendices/selected-solutions.qmd) include
   one worked exercise per chapter.
-- The [SDR project](chapters/16-software-defined-radio.qmd) decodes a
+- The [SDR project](chapters/17-software-defined-radio.qmd) decodes a
   [recorded FM capture](chapters/data/baghdad-fm-100-5.sigmf-data) with
   [SigMF metadata](chapters/data/baghdad-fm-100-5.sigmf-meta), licensed CC BY 4.0.
 - The [recording credits](chapters/data/README.md) give the provenance and

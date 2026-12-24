@@ -1502,7 +1502,7 @@ Clips(
 
 ## Exercises {#sec-pedalboard-exercises}
 
-See @sec-solution-15 for a worked solution.
+See @sec-solution-16 for a worked solution.
 
 1. **Pick position.** A triangular pluck with its apex at the fraction $\beta$ of
    the line has harmonics of amplitude proportional to $|\sin(\pi k\beta)|/k^2$

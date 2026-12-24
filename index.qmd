@@ -46,6 +46,8 @@ You can work with the code in three ways, from least to most effort:
 Part I treats signals as lists of numbers and as vectors. Part II introduces
 frequency, the central idea of the book. Part III covers filters and noise.
 Part IV connects the digital world with the analog one. Part V
+carries the same ideas to two dimensions: images, the 2-D Fourier transform
+and the JPEG standard (@sec-images). Part VI
 puts everything together in three projects: a software modem that sends bits
 through a simulated telephone line (@sec-modem), a digital pedalboard that
 synthesises a plucked string, measures it, processes it with effects and writes
@@ -59,6 +61,7 @@ For a first pass, follow this route and choose one project.
 | Represent and compare signals | @sec-what-is-dsp through @sec-complex-numbers. In @sec-discrete-time-signals start with indices, extensions, shifts, impulses and energy. Return to the accumulation and power proofs when needed. |
 | See what is in a signal | @sec-dft and the discrete-time sections of @sec-spectral-analysis. After the PSD and Welch sections of @sec-noise, do @sec-spectral-lab. |
 | Change what is in a signal | @sec-lti through @sec-filter-design. After the spectral lab, return to @sec-block-lab to design and validate a filter for the same recording. |
+| Process images | After @sec-dft, @sec-lti and @sec-quantization, read @sec-images. |
 | Cross the analog–digital boundary | Read the continuous-time Fourier sections of @sec-spectral-analysis, then @sec-sampling through @sec-multirate. |
 
 Follow @sec-modem-sync for the modem's frame-recovery test, @sec-pedalboard-quick

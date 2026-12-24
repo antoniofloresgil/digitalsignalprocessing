@@ -118,7 +118,30 @@ $|((M\omega_0+\pi)\bmod 2\pi)-\pi|$. Its alternating slopes $\pm M$
 produce the folds. For $M=4$, a tone at $0.4\pi$ appears at $0.4\pi$
 because the new $1.6\pi$ wraps to $-0.4\pi$.
 
-## Software Modem {#sec-solution-14}
+## Images {#sec-solution-14}
+
+**Exercise 1.** The pattern is constant where $km+ln$ is constant, so the
+stripes are lines perpendicular to the vector $(k,l)$ of (rows, columns).
+Consecutive crests differ by one cycle, $km+ln$ changing by 64, and the
+distance between those parallel lines is $64/\sqrt{k^2+l^2}$ pixels. For
+$(k,l)=(6,3)$ this is 9.54 pixels, and along the direction of $(6,3)$ one
+crest is followed by the next after that distance.
+
+```{python}
+import numpy as np
+
+mm_s, nn_s = np.mgrid[0:64, 0:64]
+k_s, l_s = 6, 3
+period_s = 64 / np.hypot(k_s, l_s)
+step_s = period_s * np.array([k_s, l_s]) / np.hypot(k_s, l_s)
+phase_s = 2 * np.pi * (k_s * step_s[0] + l_s * step_s[1]) / 64
+assert np.isclose(phase_s, 2 * np.pi)
+P_s = np.abs(np.fft.fft2(np.cos(2 * np.pi * (k_s * mm_s + l_s * nn_s) / 64)))
+assert np.isclose(P_s[k_s, l_s], 64**2 / 2)
+print(f"distance between stripes: {period_s:.2f} pixels")
+```
+
+## Software Modem {#sec-solution-15}
 
 **Exercise 2.** Use a pulse of $K$ equal samples, normalised to unit energy.
 Its matched-filter output is triangular with support from $-(K-1)$ to
@@ -128,7 +151,7 @@ of the pulse is a sampled-sinc shape with slowly decaying sidelobes. A
 voice-band filter cuts these sidelobes and changes the effective pulse.
 Compare the eye diagram before and after the line using the same delay.
 
-## Digital Pedalboard {#sec-solution-15}
+## Digital Pedalboard {#sec-solution-16}
 
 **Exercise 7.** One cent above 220 Hz is
 $220(2^{1/1200}-1)\approx0.1271$ Hz above it. Convert this increment to
@@ -138,7 +161,7 @@ samples, or 92 ms. The expression approximates the bound for an isolated
 sinusoid, so test it with repeated trials and report bias as well as
 standard deviation.
 
-## Software-Defined Radio {#sec-solution-16}
+## Software-Defined Radio {#sec-solution-17}
 
 **Exercise 5.** Model the distorted quadrature component as
 $Q'=g(Q\cos\epsilon+I\sin\epsilon)$, with $g=1.05$ and $\epsilon=3^\circ$.

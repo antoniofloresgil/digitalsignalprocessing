@@ -2395,7 +2395,7 @@ sibilants) and not noise, but the book cannot show it, since it is produced from
 
 ## Exercises {#sec-sdr-exercises}
 
-See @sec-solution-16 for a worked solution.
+See @sec-solution-17 for a worked solution.
 
 1. **Regenerating the subcarrier without a loop.** Replace the PLL by the analytic signal of
    the pilot (`scipy.signal.hilbert`): if $p = A\sin\theta$ then its analytic signal is

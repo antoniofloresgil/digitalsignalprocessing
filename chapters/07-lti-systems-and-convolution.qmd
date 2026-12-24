@@ -424,6 +424,191 @@ plt.show()
 :::
 ::::
 
+## Filters in the time domain {#sec-step-response}
+
+So far we have judged filters by what they do to each frequency. Often the
+information is in the *shape* of the signal: the instant at which a level
+changes, the height of a pulse. Then the natural test input is the unit step,
+and the natural question is how the output gets from the old level to the new
+one [@smith1997].
+
+::: {#def-step-response}
+## Step response
+
+The **step response** of an LTI filter with impulse response $h$ is its output
+$s = h * u$ to the unit step.
+:::
+
+::: {#prp-step-response}
+## Properties of the step response
+
+Let $h$ be real, absolutely summable and causal. Then $s[n] = \sum_{k=0}^{n}h[k]$
+for $n \ge 0$, $h[n] = s[n] - s[n - 1]$, and $s[n]$ tends to
+$\sum_kh[k] = H(e^{j0})$. The step response never decreases if and only if
+$h[n] \ge 0$ for all $n$.
+:::
+
+::: {.proof}
+$s[n] = \sum_kh[k]u[n - k] = \sum_{k \le n}h[k]$, and causality makes the sum
+start at 0. The difference of two consecutive sums is $h[n]$, which gives the
+formula and the last claim. The limit is the definition of the sum of the
+series.
+:::
+
+Three numbers summarise a step response whose final value is 1. The **rise
+time** is the number of samples it takes to go from 10 % to 90 % of the step.
+The **overshoot** is how far it goes beyond the final value. The **settling
+time** is how long it takes to stay close to it. A filter that must preserve
+shapes wants a short rise and no overshoot.
+
+For noise reduction there is a second number. If the input carries independent
+noise samples of zero mean and variance $\sigma^2$, the output noise of an FIR
+filter has variance $\sigma^2\sum_kh[k]^2$, because the variance of a sum of
+independent terms is the sum of their variances.
+
+::: {#prp-moving-average-optimal}
+## The moving average removes the most white noise
+
+Among the real filters of length $M$ with unit gain at frequency zero,
+$\sum_{k=0}^{M-1}h[k] = 1$, the moving average is the only one that minimises
+$\sum_kh[k]^2$, and the minimum is $1/M$.
+:::
+
+::: {.proof}
+By the Cauchy–Schwarz inequality (@thm-cauchy-schwarz) applied to $h$ and the
+vector of $M$ ones,
+$$
+1 = \Big(\sum_{k=0}^{M-1}h[k]\cdot 1\Big)^2 \le M\sum_{k=0}^{M-1}h[k]^2,
+$$
+with equality only if $h$ is a multiple of the vector of ones, which the
+constraint fixes to $h[k] = 1/M$.
+:::
+
+So for a given duration of the transition, $M$ samples, no FIR filter leaves
+less noise. It is a poor frequency separator for the same reason that it is so
+simple: its frequency response decays slowly, with side lobes only 13 dB down.
+We compare it with a low-pass filter designed for frequency selectivity, an
+ideal low-pass response truncated by a window (the method of
+@sec-filter-design), and with the leaky integrator.
+
+```{python}
+#| label: fig-step-response
+#| fig-cap: "Step responses (left) and magnitude responses (right) of three low-pass filters. The moving average rises in a straight line without overshoot but separates frequencies poorly; the windowed-sinc separates them well and overshoots; the leaky integrator approaches the final value slowly."
+M = 21
+fir_box = np.ones(M) / M
+fir_sinc = signal.firwin(101, 0.05)                    # cut-off 0.05 pi
+lam_s = 0.9
+filters = {
+    "moving average, M = 21": (fir_box, [1]),
+    "windowed sinc, 101 taps": (fir_sinc, [1]),
+    "leaky integrator, 0.9": ([1 - lam_s], [1, -lam_s]),
+}
+
+fig, (ax_s, ax_f) = plt.subplots(1, 2, figsize=(7, 2.9))
+print(f"{'filter':25s} rise  overshoot  noise gain")
+for name, (b, a) in filters.items():
+    s = signal.lfilter(b, a, np.ones(160))
+    h = signal.lfilter(b, a, np.r_[1.0, np.zeros(999)])
+    rise = np.argmax(s >= 0.9) - np.argmax(s >= 0.1)
+    print(f"{name:25s} {rise:4d}  {max(s.max() - 1, 0):9.1%}  {np.sum(h**2):10.4f}")
+    w, H = signal.freqz(b, a, worN=2048)
+    ax_s.plot(s, label=name)
+    ax_f.plot(w / np.pi, 20 * np.log10(np.abs(H) + 1e-12))
+ax_s.set_xlabel("n"); ax_s.set_ylim(-0.15, 1.5); ax_s.legend(fontsize=7)
+ax_f.set_xlabel(r"$\omega/\pi$"); ax_f.set_ylabel("dB"); ax_f.set_ylim(-80, 5)
+ax_f.set_xlim(0, 0.4)
+plt.tight_layout()
+plt.show()
+
+assert np.isclose(np.sum(fir_box**2), 1 / M)
+assert np.sum(fir_sinc**2) > 1 / fir_sinc.size
+assert signal.lfilter(fir_sinc, [1], np.ones(160)).max() > 1.05
+```
+
+The moving average also has a fast implementation. Consecutive outputs share
+all but two terms,
+$$
+y[n] = y[n - 1] + \frac{x[n] - x[n - M]}{M},
+$$
+so each output costs two additions and one scaling, whatever $M$ is. The filter
+is still FIR, although it is computed recursively. With integer samples, kept
+as an integer running sum and divided only at the output, it is exact; in
+floating point the rounding errors of the running sum accumulate
+(@sec-finite-precision).
+
+## Running a filter in real time {#sec-real-time}
+
+`np.convolve` needs the whole signal. A telephone or an effects pedal receives
+one sample every $T = 1/F_s$ seconds and must deliver one output before the
+next arrives. A direct-form FIR filter of $M$ coefficients then needs the last
+$M$ inputs and $M$ multiply–accumulate operations per sample.
+
+The last $M$ inputs are kept in a **circular buffer**: an array of length $M$
+and an index $p$. Each new sample overwrites the oldest one and the index
+advances modulo $M$, so no data is ever moved.
+
+::: {#prp-circular-buffer}
+## Invariant of the circular buffer
+
+Let the array $d$ start filled with zeros and $p = 0$. For $n = 0, 1, \dots$,
+store $d[p] \leftarrow x[n]$, compute, and then set $p \leftarrow (p + 1) \bmod M$.
+When computing sample $n$ we have, for $0 \le k < M$,
+$d[(p - k) \bmod M] = x[n - k]$, taking $x[n] = 0$ for $n < 0$.
+:::
+
+::: {.proof}
+At sample $n$ the index is $p = n \bmod M$. The cell $(p - k) \bmod M =
+(n - k) \bmod M$ was written at sample $n - k$, and the next write to it would
+happen at sample $n - k + M > n$. If $n - k < 0$ it has not been written yet
+and still holds 0.
+:::
+
+```{python}
+class CircularFIR:
+    """Sample-by-sample FIR filter with a circular buffer."""
+    def __init__(self, h):
+        self.h = np.asarray(h, dtype=float)
+        self.d = np.zeros(self.h.size)
+        self.p = 0
+
+    def process(self, sample):
+        M = self.h.size
+        self.d[self.p] = sample
+        y = 0.0
+        for k in range(M):                      # M multiply-accumulates
+            y += self.h[k] * self.d[(self.p - k) % M]
+        self.p = (self.p + 1) % M
+        return y
+
+x_rt = np.random.default_rng(3).normal(size=300)
+h_rt = signal.firwin(31, 0.3)
+pedal = CircularFIR(h_rt)
+y_rt = np.array([pedal.process(v) for v in x_rt])
+assert np.allclose(y_rt, signal.lfilter(h_rt, [1], x_rt))
+
+Fs = 48000
+print(f"time per sample at {Fs} Hz: {1e6 / Fs:.1f} microseconds")
+print(f"a 1000-tap FIR needs {1000 * Fs / 1e6:.0f} million multiply-accumulates/s")
+```
+
+Signal processors have instructions that do the multiply–accumulate and the
+modulo index in one cycle. In Python the loop above is far too slow for audio,
+so programs work on **blocks**: collect $B$ samples, filter them with compiled
+code, keeping the filter's memory from one block to the next, and send them
+out. A block cannot start until its last sample has arrived, and its output
+must be ready before the next block is complete. With one block being processed
+while the previous one plays, the **latency** from input to output is about
+$2B/F_s$, plus the delay of the filter itself.
+
+```{python}
+for B in [32, 128, 1024]:
+    print(f"block of {B:4d} samples at 48 kHz: latency about {2 * B / 48:.1f} ms")
+```
+
+Small blocks give low latency and more overhead per sample; large blocks the
+opposite. @sec-block-lab processes a recording this way, and @sec-fast-filtering
+shows how the FFT lowers the cost of long filters.
+
 ## Transient and steady state {#sec-transient}
 
 @thm-eigenfunctions assumes that the exponential has been entering the filter
@@ -704,6 +889,12 @@ filter, and @sec-modem will build one.
   summable (@thm-bibo). FIR filters are always stable.
 - The moving average (FIR) and the leaky integrator (IIR, recursive) are
   low-pass smoothers (@prp-leaky-integrator).
+- The step response shows rise time and overshoot
+  (@prp-step-response). The moving average removes the most white noise for its
+  length and separates frequencies poorly (@prp-moving-average-optimal).
+- In real time each sample has a budget of $1/F_s$ seconds. A circular buffer
+  holds the filter's memory (@prp-circular-buffer), and block processing trades
+  latency for efficiency.
 - Complex exponentials pass through LTI filters scaled by the frequency
   response $H(e^{j\omega})$ (@thm-eigenfunctions), and convolution becomes
   multiplication of DTFTs (@thm-convolution-theorem).
@@ -751,3 +942,12 @@ See @sec-solution-07 for a worked solution.
 9. **How long to wait.** For the leaky integrator, derive the smallest $n$ with
    $\lambda^{n+1} < \varepsilon$ and evaluate it for $\lambda = 0.9, 0.99, 0.999$
    and $\varepsilon = 0.01$.
+10. **Cascaded moving averages.** Apply the 21-point moving average twice, and
+    four times. Plot step and magnitude responses. How do rise time, noise gain
+    and side lobes change? Which shape does the impulse response approach?
+11. **Median against mean.** Filter a noisy step with a 21-point median and a
+    21-point moving average. Compare the rise times and the residual noise for
+    Gaussian noise and for isolated large spikes.
+12. **A circular buffer by blocks.** Extend `CircularFIR` with a method that
+    processes a block, and check that any division of the input into blocks
+    gives the same output.

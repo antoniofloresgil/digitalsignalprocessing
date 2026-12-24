@@ -28,6 +28,7 @@ from scipy import stats, special
 | $X(z)$ | z-transform | @def-z-transform |
 | $x * h$ | convolution | @sec-lti |
 | $h$, $H$ | impulse response; frequency response or transfer function | @def-impulse-response |
+| $x[m,n]$, $X[k,l]$ | image and its 2-D DFT | @def-image, @thm-dft-2d |
 | $\mathbb{E}$, $\operatorname{Var}$, $\sigma^2$ | expectation and variance | @sec-noise |
 | $r_x[k]$, $S_x$ | autocorrelation and power spectral density | @def-psd |
 
@@ -189,6 +190,9 @@ amplitude. Values worth remembering:
 | Bins, window gain and spectral density | @sec-frequency-level-conventions, @sec-spectral-lab |
 | Frequency response, stability and delay | @thm-eigenfunctions, @thm-stability-poles, @prp-linear-phase |
 | Causal processing and block state | @prp-causality, @sec-block-lab |
+| Step response, real time and circular buffers | @sec-step-response, @sec-real-time |
+| Fixed point, overflow and limit cycles | @sec-finite-precision |
+| Images, 2-D DFT and JPEG | @sec-images |
 | Quantization and dither | @def-uniform-quantizer, @sec-quantization |
 | Oscillator and timing recovery | @sec-modem-sync, @sec-sdr-stereo |
 | Fourier proofs and exercise solutions | @sec-advanced-proofs, @sec-selected-solutions |

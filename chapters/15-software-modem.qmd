@@ -738,7 +738,7 @@ it; this is the domain of information theory [@shannon1948]. The frame measureme
 
 ## Exercises
 
-See @sec-solution-14 for a worked solution.
+See @sec-solution-15 for a worked solution.
 
 1. **Bandwidth and roll-off.** Measure the bandwidth containing 99 % of the
    power of the transmitted signal for $\beta = 0.1, 0.35, 0.7$. How fast could

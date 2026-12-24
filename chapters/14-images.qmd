@@ -1,0 +1,658 @@
+# Images: Two-Dimensional Signal Processing {#sec-images}
+
+A digital photograph is a signal too. It is not a list of numbers but a table
+of them, and its two indices are positions rather than instants. Almost
+everything built in the previous chapters carries over with one index added:
+impulse responses and convolution, the Fourier basis, aliasing and
+quantization. This chapter makes those steps and ends with the idea behind
+JPEG, the format of most photographs, which combines an orthonormal basis
+(@sec-signals-as-vectors) with a carefully chosen quantizer
+(@sec-quantization).
+
+By the end of the chapter you should be able to:
+
+- treat an image as a two-dimensional signal and relate its spatial
+  frequencies to what you see;
+- filter an image by 2-D convolution, and recognise when a filter is separable
+  and why that matters;
+- compute and read a 2-D DFT, and filter in the frequency domain;
+- avoid aliasing when reducing the size of an image;
+- explain the steps of JPEG compression and measure what each one costs.
+
+```{python}
+import io
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import signal, fft
+from PIL import Image
+
+plt.rcParams["figure.figsize"] = (7, 3)
+
+def show(ax, img, title, vmin=0, vmax=255, cmap="gray"):
+    ax.imshow(img, cmap=cmap, vmin=vmin, vmax=vmax, interpolation="nearest")
+    ax.set_title(title, fontsize=9)
+    ax.set_xticks([]); ax.set_yticks([])
+```
+
+## Images as signals {#sec-images-signals}
+
+::: {#def-image}
+## Image
+
+A **grey-level image** of $M$ rows and $N$ columns is a function
+$x[m, n]$, $0 \le m < M$, $0 \le n < N$. The row index $m$ grows downwards and
+the column index $n$ to the right. Each sample is a **pixel**, and its value is
+the brightness.
+:::
+
+An image is sampled in space and quantized in amplitude, exactly the two steps
+of @sec-what-is-dsp. The usual quantizer has 8 bits: integers from 0 (black)
+to 255 (white). A colour image is three such tables, one each for red, green
+and blue.
+
+So that the book needs no picture files, we draw our own test image: a sky, a
+sun with a soft edge, hills with fine stripes, a house with sharp edges and a
+little noise. It has smooth regions, edges and texture, the three things that
+image processing has to deal with.
+
+```{python}
+#| label: fig-test-image
+#| fig-cap: "The test image of this chapter (left), and the same image with only 3 bits per pixel (right). Smooth regions break into visible bands, while edges and texture look almost unchanged."
+def test_image(size=256):
+    m, n = np.mgrid[0:size, 0:size] / size
+    img = 200 - 90 * m                                         # sky
+    r = np.hypot(m - 0.22, n - 0.75)
+    img += 55 * np.clip((0.14 - r) / 0.05, 0, 1)               # sun
+    hill = m > 0.62 + 0.08 * np.sin(2 * np.pi * 1.3 * n)
+    img[hill] = 80 + 30 * np.sin(2 * np.pi * 40 * (n + 0.5 * m))[hill]
+    img[(m > 0.50) & (m < 0.80) & (n > 0.15) & (n < 0.45)] = 190   # wall
+    img[(m > 0.38) & (m <= 0.50) & (np.abs(n - 0.30) < 1.5 * (m - 0.38))] = 40
+    img[(m > 0.62) & (m < 0.80) & (np.abs(n - 0.30) < 0.04)] = 30  # door
+    noise = np.random.default_rng(1).normal(0, 2, img.shape)
+    return np.clip(np.round(img + noise), 0, 255)
+
+image = test_image()
+coarse = np.floor(image / 32) * 32 + 16          # 3 bits: 8 levels
+
+fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.3))
+show(axes[0], image, "8 bits per pixel")
+show(axes[1], coarse, "3 bits per pixel")
+plt.tight_layout()
+plt.show()
+```
+
+The frequencies of an image are **spatial**: they count oscillations per pixel,
+not per second. A two-dimensional sinusoid
+$$
+x[m, n] = \cos(\omega_1 m + \omega_2 n)
+$$
+is a pattern of parallel stripes. The vector $(\omega_1, \omega_2)$ is
+perpendicular to the stripes, and its length $\sqrt{\omega_1^2 + \omega_2^2}$
+says how tightly packed they are. Slowly varying regions, such as the sky, are
+low frequencies; edges, texture and noise contain high frequencies.
+
+## Filtering images: two-dimensional convolution {#sec-images-convolution}
+
+A system now maps images to images. To define it without worrying about
+borders we let the indices run over all integers, taking the image to be zero
+outside its frame. The **2-D unit impulse** $\delta[m, n]$ is 1 at
+$m = n = 0$ and 0 elsewhere: a single bright dot. As in @sec-lti, a system is
+**linear and shift-invariant** (LSI) if it is linear and, when the input is
+moved by any $(m_0, n_0)$, the output moves by the same amount.
+
+::: {#thm-convolution-2d}
+## LSI systems compute 2-D convolutions
+
+Let $\mathcal{T}$ be LSI and $h = \mathcal{T}\delta$, its **point spread
+function**. For every input $x$ with finitely many nonzero samples,
+$$
+(\mathcal{T}x)[m, n] = (x * h)[m, n] = \sum_{k}\sum_{l}x[k, l]\,h[m - k, n - l].
+$$
+:::
+
+::: {.proof}
+Every such input is a finite sum of shifted impulses,
+$$
+x[m, n] = \sum_{k,l}x[k, l]\,\delta[m - k, n - l].
+$$
+By shift invariance the
+response to $\delta[m - k, n - l]$ is $h[m - k, n - l]$, and by linearity the
+response to the sum is the sum of the responses with the weights $x[k, l]$.
+:::
+
+This is the proof of @thm-convolution with two indices. The array $h$, usually
+small, is called the **kernel** of the filter. Four kernels are worth knowing:
+
+- the **box**, $1/K^2$ on a $K \times K$ square, the 2-D moving average;
+- the **Gaussian**, proportional to $e^{-(m^2 + n^2)/2s^2}$, a smoother with no
+  sharp border;
+- the **Sobel** kernel, a difference along one axis smoothed along the other,
+  which responds to edges;
+- **sharpening**, the image plus a multiple of what smoothing removes,
+  $x + \alpha\,(x - g * x)$.
+
+```{python}
+#| label: fig-kernels
+#| fig-cap: "The test image filtered by a 7 x 7 box, a Gaussian, the magnitude of the two Sobel responses (edges) and a sharpening filter."
+def gaussian_1d(s):
+    t = np.arange(-int(3 * s), int(3 * s) + 1)
+    g = np.exp(-t**2 / (2 * s**2))
+    return g / g.sum()
+
+def blur(img, kernel):
+    return signal.convolve2d(img, kernel, mode="same", boundary="symm")
+
+box = np.ones((7, 7)) / 49
+gauss = np.outer(gaussian_1d(2), gaussian_1d(2))
+sobel = np.outer([1, 2, 1], [1, 0, -1])
+edges = np.hypot(blur(image, sobel), blur(image, sobel.T))
+sharp = np.clip(image + 1.5 * (image - blur(image, gauss)), 0, 255)
+
+fig, axes = plt.subplots(2, 2, figsize=(6.5, 6.6))
+show(axes[0, 0], blur(image, box), "box 7 x 7")
+show(axes[0, 1], blur(image, gauss), "Gaussian, s = 2")
+show(axes[1, 0], edges, "edges (Sobel)", vmax=edges.max())
+show(axes[1, 1], sharp, "sharpened")
+plt.tight_layout()
+plt.show()
+```
+
+Borders need a decision, because the sum reaches outside the image. Filling
+with zeros darkens the edges of the result; above we reflect the image at its
+borders (`boundary="symm"`).
+
+### Separable filters
+
+A $K \times K$ kernel costs $K^2$ multiplications and additions per pixel. Many
+useful kernels can do with far fewer.
+
+::: {#prp-separable}
+## Separable convolution
+
+If $h[m, n] = a[m]\,b[n]$, then $x * h$ is obtained by convolving every column
+of $x$ with $a$ and then every row of the result with $b$. For kernels of $K$
+points per side this costs $2K$ multiplications per output pixel instead of
+$K^2$.
+:::
+
+::: {.proof}
+In the finite sum of @thm-convolution-2d substitute $k' = m - k$, $l' = n - l$:
+$$
+(x * h)[m, n] = \sum_{l'}b[l']\Big(\sum_{k'}a[k']\,x[m - k', n - l']\Big).
+$$
+The inner sum is the convolution of column $n - l'$ of $x$ with $a$, and the
+outer one convolves row $m$ of those results with $b$.
+:::
+
+The box, the Gaussian and each Sobel kernel are separable: we built two of them
+with `np.outer`.
+
+```{python}
+g = gaussian_1d(2)
+full = signal.convolve2d(image, np.outer(g, g))
+columns = np.apply_along_axis(np.convolve, 0, image, g)
+both = np.apply_along_axis(np.convolve, 1, columns, g)
+assert np.allclose(full, both)
+
+K = g.size
+print(f"{K} x {K} kernel: {K*K} multiplications per pixel, {2*K} if separated")
+print("rank of the Gaussian kernel:", np.linalg.matrix_rank(gauss))
+```
+
+A kernel is separable exactly when, seen as a matrix, it has rank 1. A round
+disc, for instance, is not.
+
+## The two-dimensional DFT {#sec-images-dft}
+
+The Fourier basis of $\mathbb{C}^{M \times N}$ is made of products of the
+one-dimensional ones (@def-fourier-vectors):
+$$
+w_{k,l}[m, n] = e^{j2\pi km/M}\,e^{j2\pi ln/N}, \qquad
+0 \le k < M,\ 0 \le l < N.
+$$
+
+::: {#thm-dft-2d}
+## The 2-D DFT and its inverse
+
+With the inner product
+$\langle x, y\rangle = \sum_{m,n}x[m, n]\,\overline{y[m, n]}$, the $MN$ images
+$w_{k,l}$ are orthogonal and $\|w_{k,l}\|^2 = MN$. Hence the coefficients
+$$
+X[k, l] = \sum_{m=0}^{M-1}\sum_{n=0}^{N-1}x[m, n]\,e^{-j2\pi(km/M + ln/N)}
+$$
+determine the image:
+$$
+x[m, n] = \frac{1}{MN}\sum_{k=0}^{M-1}\sum_{l=0}^{N-1}X[k, l]\,
+e^{j2\pi(km/M + ln/N)}.
+$$
+:::
+
+::: {.proof}
+The inner product of two basis images factors into a product of two sums,
+$$
+\langle w_{k,l}, w_{p,q}\rangle =
+\Big(\sum_{m}e^{j2\pi(k - p)m/M}\Big)\Big(\sum_{n}e^{j2\pi(l - q)n/N}\Big),
+$$
+which by @thm-fourier-orthogonality is $MN$ if $k = p$ and $l = q$, and 0
+otherwise. So the $w_{k,l}$ are $MN$ nonzero orthogonal vectors in a space of
+dimension $MN$: a basis. The expansion in an orthogonal basis
+(@thm-orthonormal-expansion, applied to $w_{k,l}/\sqrt{MN}$) is the inversion
+formula, and $X[k, l] = \langle x, w_{k,l}\rangle$.
+:::
+
+The exponential factorises, so the double sum can be done one direction at a
+time: a 1-D DFT of every column, followed by a 1-D DFT of every row. With the
+FFT (@prp-fft-cost) this costs of the order of $MN\log_2(MN)$ operations,
+instead of $(MN)^2$ for the sum as written.
+
+```{python}
+X = np.fft.fft2(image)
+rows_then_columns = np.fft.fft(np.fft.fft(image, axis=1), axis=0)
+assert np.allclose(X, rows_then_columns)
+assert np.allclose(np.fft.ifft2(X).real, image)
+M, N = image.shape
+print(f"direct sum: {(M*N)**2:.1e} operations; "
+      f"FFT: about {M*N*np.log2(M*N):.1e}")
+```
+
+### Reading a 2-D spectrum
+
+`np.fft.fftshift` moves the frequency $(0, 0)$ to the centre of the picture.
+Low frequencies are then near the centre and high ones near the border. A
+sinusoidal pattern appears as two dots, symmetric about the centre, placed in
+the direction perpendicular to its stripes.
+
+```{python}
+#| label: fig-spectrum-2d
+#| fig-cap: "Two striped patterns (top) and the magnitude of their 2-D DFT (bottom left and centre), zoomed on the low frequencies: each pattern gives two dots along the direction in which it oscillates. Bottom right: the log magnitude of the DFT of the test image, concentrated around the centre."
+mm, nn = np.mgrid[0:64, 0:64]
+vertical = 128 + 100 * np.cos(2 * np.pi * 8 * nn / 64)
+oblique = 128 + 100 * np.cos(2 * np.pi * (6 * mm + 3 * nn) / 64)
+
+fig, axes = plt.subplots(2, 3, figsize=(7, 4.8))
+show(axes[0, 0], vertical, "8 cycles across")
+show(axes[0, 1], oblique, "6 down, 3 across")
+show(axes[0, 2], image, "test image")
+for ax, pattern in zip(axes[1], [vertical, oblique]):
+    P = np.abs(np.fft.fftshift(np.fft.fft2(pattern - 128)))
+    show(ax, P[16:49, 16:49], "|DFT|", vmax=P.max())
+log_X = np.log10(1 + np.abs(np.fft.fftshift(X)))
+show(axes[1, 2], log_X, "log |DFT|", vmax=log_X.max())
+plt.tight_layout()
+plt.show()
+
+P = np.abs(np.fft.fft2(oblique - 128))
+peaks = sorted((int(k), int(l)) for k, l in np.argwhere(P > P.max() / 2))
+assert peaks == [(6, 3), (58, 61)]
+```
+
+The magnitude says how much of each frequency there is; the phase says *where*
+it goes. For images the second is what we recognise. Mix the magnitude of one
+image with the phase of another:
+
+```{python}
+#| label: fig-phase
+#| fig-cap: "The magnitude of the DFT of one image combined with the phase of another. The result looks like the image that gave the phase."
+other = np.full((256, 256), 128.0)               # discs placed at random
+rows, cols = np.mgrid[0:256, 0:256]
+draw = np.random.default_rng(2)
+for _ in range(60):
+    r0, c0 = draw.uniform(0, 256, 2)
+    disc = np.hypot(rows - r0, cols - c0) < draw.uniform(8, 30)
+    other[disc] = draw.uniform(20, 235)
+Y = np.fft.fft2(other)
+
+def combine(magnitude_of, phase_of):
+    return np.fft.ifft2(np.abs(magnitude_of) * np.exp(1j * np.angle(phase_of))).real
+
+fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.3))
+show(axes[0], combine(Y, X), "phase of the test image")
+show(axes[1], combine(X, Y), "phase of the discs")
+plt.tight_layout()
+plt.show()
+```
+
+This is why @sec-filter-design cared about linear phase: a filter that
+distorts the phase moves the parts of an image around.
+
+### Filtering in the frequency domain
+
+::: {#thm-convolution-theorem-2d}
+## 2-D circular convolution
+
+Define the circular convolution of two $M \times N$ images by
+$$
+(x \circledast h)[m, n] = \sum_{k=0}^{M-1}\sum_{l=0}^{N-1}x[k, l]\,
+h[(m - k) \bmod M, (n - l) \bmod N].
+$$
+Then the DFT of $x \circledast h$ is $X[p, q]\,H[p, q]$.
+:::
+
+::: {.proof}
+Take the DFT of the definition and exchange the finite sums. For fixed $(k, l)$
+set $r = (m - k) \bmod M$ and $s = (n - l) \bmod N$. As $m$ and $n$ run over a
+period, so do $r$ and $s$, and by periodicity of the exponential
+$e^{-j2\pi(pm/M + qn/N)} = e^{-j2\pi(pk/M + ql/N)}e^{-j2\pi(pr/M + qs/N)}$.
+The sum over $(r, s)$ is $H[p, q]$ and the remaining sum over $(k, l)$ is
+$X[p, q]$.
+:::
+
+As in @prp-circular-linear, pad with zeros to at least the size of the linear
+convolution and the product of DFTs computes it, which pays for large kernels.
+We can also design a filter directly in frequency by choosing which
+coefficients to keep. Keeping a disc of low frequencies is an ideal low-pass
+filter, with the same defect as in one dimension: its impulse response
+oscillates and leaves **ringing** around edges. A smooth, Gaussian-shaped
+weighting does not.
+
+```{python}
+#| label: fig-ideal-vs-gaussian
+#| fig-cap: "Low-pass filtering in the frequency domain. An ideal disc (left) leaves ripples parallel to the edges; a Gaussian weighting with a similar width (right) blurs without ripples."
+f1 = np.fft.fftfreq(256)[:, None]             # cycles per pixel, rows
+f2 = np.fft.fftfreq(256)[None, :]             # and columns
+rho = np.hypot(f1, f2)
+ideal = (rho <= 0.08).astype(float)
+smooth = np.exp(-rho**2 / (2 * 0.06**2))
+
+h = np.zeros((256, 256))
+h[:5, :5] = 1 / 25                            # a kernel to check the theorem
+y = np.fft.ifft2(X * np.fft.fft2(h)).real
+assert np.allclose(y, signal.convolve2d(image, h[:5, :5], mode="same",
+                                        boundary="wrap")[
+    np.ix_((np.arange(256) - 2) % 256, (np.arange(256) - 2) % 256)])
+
+fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.3))
+show(axes[0], np.fft.ifft2(X * ideal).real, "ideal low-pass")
+show(axes[1], np.fft.ifft2(X * smooth).real, "Gaussian low-pass")
+plt.tight_layout()
+plt.show()
+```
+
+## Changing the size: aliasing in two dimensions {#sec-images-resizing}
+
+Keeping one pixel out of $D$ in each direction is sampling at a lower rate.
+Exactly as in @sec-multirate, spatial frequencies above $\pi/D$ fold back, and
+fine stripes turn into coarse patterns that were never there, called
+**moiré**. The remedy is the same: low-pass filter first.
+
+```{python}
+#| label: fig-moire
+#| fig-cap: "A pattern of rings whose frequency grows outwards, reduced by 4 in each direction. Without a filter (centre), false rings appear; blurring first (right) leaves flat grey where the detail cannot be represented."
+m, n = np.mgrid[-128:128, -128:128]
+rings = 128 + 100 * np.cos(np.pi * (m**2 + n**2) / 300)
+D = 4
+naive = rings[::D, ::D]
+safe = blur(rings, np.outer(gaussian_1d(D * 0.7), gaussian_1d(D * 0.7)))[::D, ::D]
+
+fig, axes = plt.subplots(1, 3, figsize=(7, 2.6))
+show(axes[0], rings, "256 x 256")
+show(axes[1], naive, "every 4th pixel")
+show(axes[2], safe, "blur, then every 4th")
+plt.tight_layout()
+plt.show()
+```
+
+## The idea behind JPEG {#sec-jpeg}
+
+Our 256 × 256 image takes 65,536 bytes as it is. JPEG typically stores a
+photograph in a tenth of that or less, with differences that are hard to see.
+It is a **lossy** format: the decoded image is not the original. The standard
+is [@itut81]; @wallace1992 is a readable account. For grey levels the steps of
+the common (*baseline*) coder are:
+
+1. cut the image into blocks of $8 \times 8$ pixels and subtract 128;
+2. express each block in the 2-D DCT basis;
+3. divide each coefficient by a step that depends on its frequency and round;
+4. code the resulting integers, most of them zero, without further loss.
+
+Only step 3 loses information. Colour images add a step before these: they are
+converted to one brightness and two colour-difference images, and the latter
+are usually stored at half the resolution, because the eye resolves colour
+poorly.
+
+### The 2-D DCT basis
+
+::: {#prp-dct-2d}
+## Product bases
+
+If $c_0, \dots, c_{N-1}$ is an orthonormal basis of $\mathbb{R}^N$, such as the
+DCT-II basis of @def-dct-basis, then the $N^2$ images
+$b_{k,l}[m, n] = c_k[m]\,c_l[n]$ are an orthonormal basis of
+$\mathbb{R}^{N \times N}$.
+:::
+
+::: {.proof}
+The inner product factorises, as in the proof of @thm-dft-2d:
+$\langle b_{k,l}, b_{p,q}\rangle = \langle c_k, c_p\rangle
+\langle c_l, c_q\rangle$, which is 1 if $(k, l) = (p, q)$ and 0 otherwise.
+$N^2$ orthonormal vectors in a space of dimension $N^2$ form a basis.
+:::
+
+```{python}
+#| label: fig-dct-basis-2d
+#| fig-cap: "The 64 basis images of the 8 x 8 DCT. The top left one is constant; frequency grows to the right and downwards. JPEG writes every block as a combination of these."
+C = fft.dct(np.eye(8), axis=0, norm="ortho")      # row k is c_k
+assert np.allclose(C @ C.T, np.eye(8))
+
+block = image[96:104, 40:48] - 128
+coeff = fft.dctn(block, norm="ortho")
+assert np.allclose(coeff, C @ block @ C.T)
+
+fig, axes = plt.subplots(8, 8, figsize=(4.4, 4.4))
+for k in range(8):
+    for l in range(8):
+        show(axes[k, l], np.outer(C[k], C[l]), "", vmin=-0.25, vmax=0.25)
+plt.subplots_adjust(wspace=0.08, hspace=0.08)
+plt.show()
+```
+
+Why this basis? In a small block of a natural image neighbouring pixels are
+similar, and the DCT then concentrates nearly all the energy in a few
+low-frequency coefficients. The DFT does worse, because it treats the block as
+periodic and sees a jump between its opposite sides, while the DCT-II behaves
+as if the block were reflected there.
+
+```{python}
+blocks = (image - 128).reshape(32, 8, 32, 8).swapaxes(1, 2)   # 32 x 32 blocks
+
+def energy_in_largest(coefficients, count):
+    e = np.sort(np.abs(coefficients.reshape(-1, 64))**2, axis=1)[:, ::-1]
+    return e[:, :count].sum() / e.sum()
+
+dct_blocks = fft.dctn(blocks, axes=(2, 3), norm="ortho")
+dft_blocks = np.fft.fft2(blocks, norm="ortho")
+for count in [3, 6, 10]:
+    print(f"{count:2d} coefficients of 64: DCT {energy_in_largest(dct_blocks, count):.4f}"
+          f"   DFT {energy_in_largest(dft_blocks, count):.4f}")
+```
+
+### Quantizing the coefficients
+
+Each coefficient $C[k, l]$ is replaced by the integer
+$\operatorname{round}(C[k, l]/Q[k, l])$, and the decoder multiplies it back by
+$Q[k, l]$. The table $Q$ is a set of quantizer steps, one per frequency. The
+table below is the example given in the standard for brightness
+[@itut81, Annex K]. Its steps are small at low frequencies and large at high
+ones, where the eye is less sensitive.
+
+::: {#prp-quantization-error-dct}
+## Where the error goes
+
+Let the block be quantized in an orthonormal basis with steps $Q[k, l]$. Then
+the sum of the squared pixel errors equals the sum of the squared coefficient
+errors, and is at most $\sum_{k,l}Q[k, l]^2/4$.
+:::
+
+::: {.proof}
+The difference between the original and the decoded block has, in the
+orthonormal basis, the coefficient errors as its coefficients, so the two sums
+of squares are equal (@thm-orthonormal-expansion, Parseval). Rounding to a
+multiple of $Q[k, l]$ errs by at most $Q[k, l]/2$.
+:::
+
+The **quality** setting of a JPEG program only scales the table. The scaling
+below is the one used by the widely used library of the Independent JPEG Group,
+not part of the standard.
+
+```{python}
+Q50 = np.array([
+    [16, 11, 10, 16,  24,  40,  51,  61], [12, 12, 14, 19,  26,  58,  60,  55],
+    [14, 13, 16, 24,  40,  57,  69,  56], [14, 17, 22, 29,  51,  87,  80,  62],
+    [18, 22, 37, 56,  68, 109, 103,  77], [24, 35, 55, 64,  81, 104, 113,  92],
+    [49, 64, 78, 87, 103, 121, 120, 101], [72, 92, 95, 98, 112, 100, 103,  99]])
+
+def table(quality):
+    scale = 5000 // quality if quality < 50 else 200 - 2 * quality
+    return np.clip((Q50 * scale + 50) // 100, 1, 255)
+
+def encode(img, quality):
+    b = (img - 128).reshape(32, 8, 32, 8).swapaxes(1, 2)
+    return np.round(fft.dctn(b, axes=(2, 3), norm="ortho") / table(quality))
+
+def decode(levels, quality):
+    b = fft.idctn(levels * table(quality), axes=(2, 3), norm="ortho")
+    return b.swapaxes(1, 2).reshape(256, 256) + 128
+
+levels = encode(image, 50)
+error = decode(levels, 50) - image                # before rounding to integers
+coeff_error = dct_blocks - levels * table(50)
+assert np.isclose(np.sum(error**2), np.sum(coeff_error**2))
+assert np.all(np.abs(coeff_error) <= table(50) / 2 + 1e-9)
+print(f"nonzero coefficients: {np.mean(levels != 0):.1%}")
+```
+
+### Coding the integers
+
+After quantization most coefficients are zero, especially at high frequencies.
+JPEG reads each block along a **zigzag** path, from low to high frequencies, so
+that the zeros come in long runs. It then codes each run together with the
+value that ends it, giving short codes to frequent combinations (*Huffman*
+coding). The constant coefficient of each block is coded as its difference from
+that of the previous block. We do not build the coder here. Instead we compare
+with a complete one: the JPEG encoder in the Pillow library.
+
+```{python}
+def psnr(a, b):
+    """Peak signal-to-noise ratio in dB for images with peak value 255."""
+    return 10 * np.log10(255**2 / np.mean((a - b)**2))
+
+zigzag = sorted(((k, l) for k in range(8) for l in range(8)),
+                key=lambda p: (p[0] + p[1], p[0] if (p[0] + p[1]) % 2 else p[1]))
+assert zigzag[:6] == [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (0, 2)]
+scan = np.array([encode(image, 50)[10, 5][p] for p in zigzag])
+print("one block in zigzag order:", scan.astype(int)[:20], "...")
+
+print("\nquality   nonzero   our PSNR   Pillow PSNR   Pillow bytes")
+results = []
+for quality in [90, 50, 20, 5]:
+    levels = encode(image, quality)
+    ours = np.clip(np.round(decode(levels, quality)), 0, 255)
+    stream = io.BytesIO()
+    Image.fromarray(image.astype(np.uint8)).save(stream, "JPEG", quality=quality)
+    theirs = np.array(Image.open(stream), dtype=float)
+    results.append((quality, ours, len(stream.getvalue())))
+    print(f"{quality:7d} {np.mean(levels != 0):9.1%} {psnr(image, ours):10.1f}"
+          f" {psnr(image, theirs):13.1f} {len(stream.getvalue()):14d}")
+    assert abs(psnr(image, ours) - psnr(image, theirs)) < 1
+```
+
+Our four lines of transform and rounding give the same quality as the real
+encoder; the rest of JPEG is the lossless packing of the integers.
+
+```{python}
+#| label: fig-jpeg-quality
+#| fig-cap: "Decoded images (top) and a 64 x 64 detail (bottom) at three qualities. At low quality the 8 x 8 blocks show, and ripples surround sharp edges."
+fig, axes = plt.subplots(2, 3, figsize=(7, 4.9))
+for column, (quality, decoded, size) in enumerate(
+        [results[0], results[2], results[3]]):
+    show(axes[0, column], decoded, f"quality {quality}: {size} bytes")
+    show(axes[1, column], decoded[88:152, 40:104], "detail")
+plt.tight_layout()
+plt.show()
+```
+
+The defects have the explanations of this chapter. **Blocking** appears because
+each block is quantized on its own, so their averages no longer join.
+**Ringing** near edges comes from discarding high frequencies, as with the
+ideal low-pass filter. Later formats use larger and variable block sizes,
+prediction between blocks and filters that smooth the block boundaries, or
+replace the block DCT by wavelets (JPEG 2000).
+
+:::: {.content-visible when-format="html"}
+::: {.callout-tip}
+## Try it: keep only a few coefficients
+
+Change `keep`, the side of the square of low-frequency DCT coefficients that is
+kept in every block, and watch the detail disappear.
+
+```{.pyodide}
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import fft
+
+keep = 3                                       # from 1 to 8
+m, n = np.mgrid[0:128, 0:128]
+img = 128 + 80 * np.sign(np.hypot(m - 64, n - 64) - 40) + 30 * np.sin(m / 2)
+blocks = img.reshape(16, 8, 16, 8).swapaxes(1, 2)
+coeff = fft.dctn(blocks, axes=(2, 3), norm="ortho")
+mask = np.zeros((8, 8))
+mask[:keep, :keep] = 1
+out = fft.idctn(coeff * mask, axes=(2, 3), norm="ortho")
+out = out.swapaxes(1, 2).reshape(128, 128)
+
+plt.subplot(121); plt.imshow(img, cmap="gray"); plt.title("original")
+plt.subplot(122); plt.imshow(out, cmap="gray"); plt.title(f"keep = {keep}")
+plt.show()
+```
+:::
+::::
+
+::: {.content-visible when-format="pdf"}
+**Try it.** Keep only a $K \times K$ square of low-frequency DCT coefficients in
+every block, for $K$ from 1 to 8, and note at which $K$ you stop seeing the
+difference.
+:::
+
+## Summary
+
+- An image is a signal with two indices; its frequencies are spatial, and a
+  sinusoid is a striped pattern (@def-image).
+- Linear shift-invariant systems compute 2-D convolutions with their point
+  spread function (@thm-convolution-2d). Separable kernels are much cheaper
+  (@prp-separable).
+- The 2-D DFT is an expansion in products of 1-D Fourier vectors, computed by
+  rows and columns (@thm-dft-2d); products of DFTs give circular convolutions
+  (@thm-convolution-theorem-2d). Much of what we recognise is carried by the
+  phase.
+- Down-sizing without a low-pass filter creates moiré.
+- JPEG expands $8 \times 8$ blocks in an orthonormal DCT basis (@prp-dct-2d),
+  quantizes each frequency with its own step and packs the integers without
+  loss. The pixel error equals the coefficient error
+  (@prp-quantization-error-dct).
+
+## Exercises
+
+See @sec-solution-14 for a worked solution.
+
+1. **Frequencies by eye.** For the pattern $\cos(2\pi(k m + l n)/64)$, predict
+   the angle of the stripes and the distance between them in pixels, and check
+   both on images for several $(k, l)$.
+2. **Is it separable?** Compute the singular values of a disc-shaped kernel of
+   radius 7. How many separable kernels must be added to approximate it within
+   5 % in Frobenius norm? When is that cheaper than the direct convolution?
+3. **Median filter.** Add *salt-and-pepper* noise (a few pixels set to 0 or 255)
+   to the test image and compare a $3 \times 3$ box with
+   `scipy.ndimage.median_filter`. Show that the median is not a linear system.
+4. **Gaussian twice.** Show that filtering with Gaussians of widths $s_1$ and
+   $s_2$ is close to filtering once with width $\sqrt{s_1^2 + s_2^2}$, and
+   measure how close for small widths.
+5. **Deblurring.** Blur the image circularly with a known kernel and divide the
+   DFT of the result by that of the kernel. Then add noise of standard deviation
+   1 before dividing. Explain what happens, and improve it using the Wiener
+   weighting (see @prp-wiener-response).
+6. **Compare tables.** Replace $Q$ by a constant table chosen to give the same
+   number of nonzero coefficients as quality 50. Compare the PSNR and the
+   appearance. Why may the image with the higher PSNR look worse?
+7. **Colour.** Make a colour version of the test image, convert it to one
+   brightness and two colour-difference images, halve the resolution of the
+   latter and convert back. How large is the error, and can you see it?

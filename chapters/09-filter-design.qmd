@@ -558,6 +558,33 @@ of thumb is: **IIR when magnitude is all that matters and computation is
 scarce; FIR when phase matters, or when the filter must be simple and
 unconditionally stable.**
 
+### The price in the time domain
+
+A sharper frequency response does not come free: the step response
+(@def-step-response) rings more and takes longer to settle. When the shape of
+the waveform matters, as in measurements or in the symbols of a modem, a lower
+order or a design made for the time domain is preferable. The **Bessel** filter
+approximates a constant group delay and hardly overshoots.
+
+```{python}
+#| label: fig-iir-step
+#| fig-cap: "Step responses of three 8th-order low-pass filters with the same nominal cut-off. The sharper the frequency response, the longer the ringing."
+designs = {
+    "Bessel": signal.bessel(8, 0.1, output="sos", norm="mag"),
+    "Butterworth": signal.butter(8, 0.1, output="sos"),
+    "elliptic, 1 dB, 60 dB": signal.ellip(8, 1, 60, 0.1, output="sos"),
+}
+over = []
+for name, sos_d in designs.items():
+    step = signal.sosfilt(sos_d, np.ones(150))
+    over.append(step.max() - step[-1])
+    print(f"{name:22s}: highest value {step.max():.3f}")
+    plt.plot(step, label=name)
+plt.xlabel("n"); plt.legend(fontsize=8)
+plt.show()
+assert over[0] < over[1] < over[2]
+```
+
 ## Structures and numerical precision
 
 A transfer function can be implemented in many ways that are equivalent in
@@ -596,7 +623,8 @@ With 24 fractional bits, more than most fixed-point processors offer, the
 direct form already has a pole outside the unit circle and is unstable. The
 cascade is stable with 16 bits. This is why `scipy.signal` can return designs
 as `sos` arrays, run by `signal.sosfilt`, and why every serious implementation
-of an IIR filter of order above two uses second-order sections.
+of an IIR filter of order above two uses second-order sections. The rounding of
+signal values inside the filter is studied in @sec-finite-precision.
 
 :::: {.content-visible when-format="html"}
 ::: {.callout-tip}

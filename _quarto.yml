@@ -39,11 +39,14 @@ book:
         - chapters/11-sampling-and-interpolation.qmd
         - chapters/12-quantization-and-conversion.qmd
         - chapters/13-multirate-processing.qmd
-    - part: "V. Putting It All Together"
+    - part: "V. Two Dimensions"
       chapters:
-        - chapters/14-software-modem.qmd
-        - chapters/15-digital-pedalboard.qmd
-        - chapters/16-software-defined-radio.qmd
+        - chapters/14-images.qmd
+    - part: "VI. Putting It All Together"
+      chapters:
+        - chapters/15-software-modem.qmd
+        - chapters/16-digital-pedalboard.qmd
+        - chapters/17-software-defined-radio.qmd
     - references.qmd
   appendices:
     - appendices/running-the-code.qmd

@@ -423,7 +423,7 @@ two, real libraries use mixed-radix splits ($N = 3\cdot5\cdot\ldots$) and other
 algorithms; any $N$ can be transformed in $O(N\log N)$ operations, although
 lengths with only small prime factors are fastest.
 
-## Linear convolution and fast filtering
+## Linear convolution and fast filtering {#sec-fast-filtering}
 
 Circular convolution wraps around, which is rarely what we want. The ordinary,
 or **linear**, convolution of two finite sequences $x[0..L-1]$ and $h[0..M-1]$ is
