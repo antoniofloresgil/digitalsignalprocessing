@@ -65,7 +65,7 @@ Follow @sec-modem-sync for the modem's frame-recovery test, @sec-pedalboard-quic
 for a short audio project, or @sec-sdr-mono for the shortest path through the
 radio. The optional extensions let you follow one project further.
 
-@sec-math-toolbox collects conventions and formulas. @sec-advanced-proofs
+@sec-math-toolbox collects the notation, conventions and formulas. @sec-advanced-proofs
 contains proofs that require further analysis, including completeness of
 function spaces, Fourier inversion and Plancherel. For a self-check after
 the exercises, see @sec-selected-solutions.

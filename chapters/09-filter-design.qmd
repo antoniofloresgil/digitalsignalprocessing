@@ -143,7 +143,8 @@ implements exactly this method.
 
 ```{python}
 def window_design_figures(window, N, cutoff=0.3):
-    """Stopband attenuation (dB) and transition width (in units of 2π/N) of a firwin design."""
+    """Stopband attenuation (dB) and transition width (in units of 2π/N) of a firwin
+    design."""
     h = signal.firwin(N, cutoff, window=window)
     w, H = signal.freqz(h, worN=1 << 15)
     mag = np.abs(H)
@@ -212,7 +213,84 @@ A constant delay preserves the shape of waveforms: a pulse that goes through a
 linear-phase filter comes out delayed, smoothed if high frequencies were
 removed, but not distorted by different frequencies arriving at different
 times. This is essential for data communications (@sec-modem) and for images.
-IIR filters cannot have exactly linear phase when they are causal and stable.
+
+Antisymmetric impulse responses, $h[n] = -h[N - 1 - n]$, also give linear
+phase, with an extra factor $j$: a shift of every frequency by a quarter of a
+period. This is what a differentiator needs (@sec-sampling).
+
+::: {#prp-four-types}
+## The four types of linear-phase FIR filter
+
+Let $h$ be real with length $N$ and $h[n] = s\,h[N - 1 - n]$ with $s = \pm1$.
+Then $H(e^{j\omega}) = c\,e^{-j\omega\frac{N-1}{2}}A(\omega)$ with $A$ real,
+$c = 1$ if $s = 1$ and $c = j$ if $s = -1$. Moreover, the symmetry forces these
+zeros:
+
+| type | length $N$ | symmetry $s$ | forced zeros at | unsuitable for |
+|------|------|------|------|------|
+| I | odd | $+1$ | none | |
+| II | even | $+1$ | $\omega = \pi$ | high-pass |
+| III | odd | $-1$ | $\omega = 0$ and $\pi$ | low-pass, high-pass |
+| IV | even | $-1$ | $\omega = 0$ | low-pass |
+:::
+
+::: {.proof}
+The pairing in the proof of @prp-linear-phase with $s = -1$ gives
+$h[n]\big(e^{-j\omega n} - e^{-j\omega(N - 1 - n)}\big) = e^{-j\omega\frac{N-1}{2}}\,
+2j\,h[n]\sin\!\big(\omega(\tfrac{N-1}{2} - n)\big)$, and the middle term of an odd
+length is zero because $h[D] = -h[D]$. For the zeros, substitute $m = N - 1 - n$
+in $H(z) = \sum_n h[n]z^{-n}$ at $z = \pm1$:
+$$
+H(z) = s\sum_m h[m]\,z^{-(N - 1 - m)} = s\,z^{-(N-1)}H(z),
+$$
+since $z^m = z^{-m}$ when $z = \pm1$. So $H(z) = 0$ whenever
+$s\,z^{-(N-1)} = -1$, which gives the table.
+:::
+
+```{python}
+#| label: fig-four-types
+#| fig-cap: "One filter of each linear-phase type (top: impulse response; bottom: magnitude response). The red dots mark the zeros forced by the symmetry."
+examples = {"I": [1, 2, 3, 2, 1], "II": [1, 3, 3, 1],
+            "III": [1, 2, 0, -2, -1], "IV": [1, 3, -3, -1]}
+forced = {"I": [], "II": [np.pi], "III": [0, np.pi], "IV": [0]}
+
+fig, axes = plt.subplots(2, 4, figsize=(7, 3.6), sharey="row")
+for top, bottom, (name, h4) in zip(axes[0], axes[1], examples.items()):
+    w, H4 = signal.freqz(h4, worN=np.linspace(0, np.pi, 512))
+    top.stem(h4, basefmt=" "); top.set_title(f"type {name}", fontsize=10)
+    bottom.plot(w / np.pi, np.abs(H4))
+    bottom.set_xlabel(r"$\omega/\pi$")
+    if forced[name]:
+        _, zeros = signal.freqz(h4, worN=forced[name])
+        assert np.allclose(zeros, 0)
+        bottom.plot(np.array(forced[name]) / np.pi, np.abs(zeros), "o", color="C3")
+    c = 1 if name in ("I", "II") else 1j
+    amplitude = H4 * np.exp(1j * w * (len(h4) - 1) / 2) / c
+    assert np.allclose(amplitude.imag, 0)                # A(omega) is real
+plt.tight_layout()
+plt.show()
+```
+
+No causal, stable recursive filter has linear phase:
+
+::: {#prp-iir-linear-phase}
+## A stable IIR filter cannot have exactly linear phase
+
+Let $H$ be rational, causal and stable, with real coefficients, and suppose
+$H(e^{j\omega}) = c\,e^{-j\omega D}A(\omega)$ with $A$ real, $c \in \{1, j\}$ and
+$2D$ an integer. Then $H$ is FIR.
+:::
+
+::: {.proof}
+Real coefficients give $H(e^{-j\omega}) = \overline{H(e^{j\omega})} =
+\overline{c}\,e^{j\omega D}A(\omega) = \pm e^{2j\omega D}H(e^{j\omega})$. So the
+rational functions $H(1/z)$ and $\pm z^{2D}H(z)$ agree at all points of the unit
+circle, and rational functions that agree at infinitely many points are equal.
+Suppose $H$ had a pole $p \ne 0$. By stability and causality $|p| < 1$. The right
+side has a pole at $p$, so $H(1/z)$ does, that is, $H$ has a pole at $1/p$,
+outside the unit circle, which is impossible. So all poles are at $0$: the
+impulse response is finite.
+:::
 
 ## Optimal FIR design
 
@@ -244,7 +322,8 @@ def worst_error(h):
 N_kaiser, beta = signal.kaiserord(-20 * np.log10(delta), 0.05)
 N_kaiser += 1 - N_kaiser % 2                                      # odd length
 h_kaiser = signal.firwin(N_kaiser, 0.275, window=("kaiser", beta), fs=2)
-while worst_error(h_kaiser) > delta:                              # the formula is approximate
+# the formula is approximate
+while worst_error(h_kaiser) > delta:
     N_kaiser += 2
     h_kaiser = signal.firwin(N_kaiser, 0.275, window=("kaiser", beta), fs=2)
 
@@ -306,19 +385,135 @@ axes[0].plot(n, x, lw=0.7); axes[1].plot(n, y, lw=0.7)
 axes[1].set_xlabel("$n$")
 plt.tight_layout()
 plt.show()
-w_check, H_check = signal.freqz([1, -1], [1, -rho], worN=[0, 2 * np.pi * 0.0003, 2 * np.pi * 0.01])
+w_check, H_check = signal.freqz(
+    [1, -1], [1, -rho], worN=[0, 2 * np.pi * 0.0003, 2 * np.pi * 0.01]
+)
 print("gain at DC, at the drift and at the tone:", np.abs(H_check).round(3))
+```
+
+### Analog prototypes and the bilinear transform
+
+The classic way to design a demanding IIR filter is to start from an analog
+one, for which good formulas have been known since the age of electronic
+circuits, and to translate it into a digital one. An analog filter is described
+by a rational function $G(s)$ of a complex variable $s$; its frequency response
+at $\Omega$ rad/s is $G(j\Omega)$, and a causal analog filter is stable exactly
+when all its poles have negative real part. We use these two facts without
+proof; see Chapter 7 of @oppenheim2010.
+
+::: {#def-butterworth}
+## Butterworth low-pass prototype
+
+The **Butterworth** filter of order $N$ and cut-off $\Omega_c > 0$ is
+$$
+G(s) = \frac{\Omega_c^N}{\prod_{k=1}^{N}(s - s_k)},
+\qquad s_k = \Omega_c\,e^{j\pi(2k + N - 1)/(2N)} .
+$$
+:::
+
+The poles are equally spaced on the left half of a circle of radius $\Omega_c$.
+
+::: {#prp-butterworth}
+## Magnitude of the Butterworth filter
+
+The filter is stable and
+$$
+|G(j\Omega)|^2 = \frac{1}{1 + (\Omega/\Omega_c)^{2N}} .
+$$
+:::
+
+::: {.proof}
+The angle of $s_k$ lies strictly between $\pi/2$ and $3\pi/2$, so
+$\operatorname{Re}s_k < 0$: the filter is stable. Let
+$D(s) = \prod_k(s - s_k)$. The set of poles is closed under conjugation, so
+$|D(j\Omega)|^2 = D(j\Omega)D(-j\Omega) = (-1)^N\prod_k(j\Omega - s_k)(j\Omega + s_k)$.
+The $2N$ numbers $\pm s_k$ are distinct and satisfy
+$s^{2N} = (-1)^{N+1}\Omega_c^{2N}$, so
+$\prod_k(s - s_k)(s + s_k) = s^{2N} - (-1)^{N+1}\Omega_c^{2N}$. At $s = j\Omega$
+this is $(-1)^N(\Omega^{2N} + \Omega_c^{2N})$.
+:::
+
+The squared magnitude is 1 at $\Omega = 0$, $1/2$ at $\Omega_c$, and decreases
+monotonically: no ripple anywhere (the response is called *maximally flat*).
+
+::: {#def-bilinear}
+## Bilinear transform
+
+Given an analog filter $G(s)$ and $T > 0$, the **bilinear transform** is the
+digital filter
+$$
+H(z) = G\!\left(\frac2T\,\frac{1 - z^{-1}}{1 + z^{-1}}\right).
+$$
+:::
+
+It is what one obtains by solving the differential equation of the analog
+filter with the trapezoidal rule for integrals, with $T$ as time step.
+
+::: {#prp-bilinear}
+## Stability and frequency warping
+
+Under the bilinear transform:
+
+1. a stable analog filter gives a stable digital filter;
+2. $H(e^{j\omega}) = G(j\Omega)$ with $\Omega = \frac2T\tan\frac\omega2$.
+:::
+
+::: {.proof}
+(1) A pole $s$ of $G$ becomes the pole $z = (1 + sT/2)/(1 - sT/2)$ of $H$, and
+$|z| < 1$ means $|1 + sT/2| < |1 - sT/2|$, that is, $sT/2$ is closer to $-1$ than
+to $+1$, which is $\operatorname{Re}s < 0$. (2) Multiply numerator and
+denominator of $(1 - e^{-j\omega})/(1 + e^{-j\omega})$ by $e^{j\omega/2}$ to get
+$2j\sin(\omega/2)/(2\cos(\omega/2)) = j\tan(\omega/2)$.
+:::
+
+The whole analog frequency axis is squeezed into $(-\pi, \pi)$, so there is no
+aliasing, but the frequency axis is **warped**, more and more towards Nyquist.
+The remedy is **prewarping**: to place the digital cut-off at $\omega_c$, design
+the analog prototype with $\Omega_c = \frac2T\tan(\omega_c/2)$. Then, by
+@prp-butterworth and @prp-bilinear, the digital Butterworth filter has
+$$
+|H(e^{j\omega})|^2 = \frac{1}{1 + \big(\tan(\omega/2)/\tan(\omega_c/2)\big)^{2N}} .
+$$ {#eq-digital-butterworth}
+
+We build it from its poles, compare it with SciPy's, and also show what happens
+without prewarping:
+
+```{python}
+#| label: fig-butterworth
+#| fig-cap: "Digital Butterworth low-pass filters with cut-off $0.3\\pi$ built from the analog poles. Higher orders give steeper transitions. The dashed curve skips prewarping and misses the cut-off."
+def butterworth_digital(order, omega_cut, T=1.0, prewarp=True):
+    # zeros, poles and gain of the bilinear transform of the Butterworth filter
+    W = 2 / T * np.tan(omega_cut / 2) if prewarp else omega_cut / T
+    k = np.arange(1, order + 1)
+    s_poles = W * np.exp(1j * np.pi * (2 * k + order - 1) / (2 * order))
+    z_poles = (1 + s_poles * T / 2) / (1 - s_poles * T / 2)
+    gain_z = np.real(np.prod(W / (2 / T - s_poles)))
+    return -np.ones(order), z_poles, gain_z
+
+omega_cut = 0.3 * np.pi
+w = np.linspace(0, 0.99 * np.pi, 600)
+fig, ax = plt.subplots()
+for order in [2, 4, 8]:
+    _, H_bw = signal.freqz_zpk(*butterworth_digital(order, omega_cut), worN=w)
+    formula = 1 / (1 + (np.tan(w / 2) / np.tan(omega_cut / 2)) ** (2 * order))
+    assert np.allclose(np.abs(H_bw) ** 2, formula)
+    b_ref, a_ref = signal.butter(order, omega_cut / np.pi)
+    assert np.allclose(np.abs(signal.freqz(b_ref, a_ref, worN=w)[1]), np.abs(H_bw))
+    ax.plot(w / np.pi, np.abs(H_bw), label=f"N = {order}")
+
+_, H_raw = signal.freqz_zpk(*butterworth_digital(4, omega_cut, prewarp=False), worN=w)
+ax.plot(w / np.pi, np.abs(H_raw), "k--", lw=0.8, label="N = 4, no prewarping")
+ax.plot(omega_cut / np.pi, np.sqrt(0.5), "o", color="C3")
+ax.set_xlabel(r"$\omega/\pi$"); ax.set_ylabel(r"$|H|$"); ax.legend(fontsize=8)
+plt.show()
 ```
 
 ### Classic designs
 
-For demanding specifications, IIR filters are designed by transforming
-analog prototypes that have been studied for decades: **Butterworth**
-(maximally flat, no ripple), **Chebyshev** (ripple in one band) and
-**elliptic** (ripple in both, the steepest for a given order). The analog filter
-is mapped to a digital one by the *bilinear transform*, which preserves
-stability and the shape of the magnitude response up to a warping of the
-frequency axis; see Section 7.3 of @prandoni2008. SciPy does all this: the
+Besides Butterworth, two other prototypes are in common use: **Chebyshev**
+(ripple in one band) and **elliptic** (ripple in both, the steepest for a given
+order). All are mapped to digital filters by the bilinear transform with
+prewarping; see also Section 7.3 of @prandoni2008. SciPy does all this: the
 functions `buttord`, `cheb1ord` and `ellipord` find the minimum order for a
 specification, and `butter`, `cheby1` and `ellip` design the filter.
 
@@ -363,34 +558,6 @@ of thumb is: **IIR when magnitude is all that matters and computation is
 scarce; FIR when phase matters, or when the filter must be simple and
 unconditionally stable.**
 
-### Extension: prewarping a cutoff
-
-Consider a one-pole analog low-pass $y'(t)=\Omega_c(x(t)-y(t))$ with analog
-cutoff $\Omega_c$ in rad/s. Approximate the integral of the right-hand side
-over one sample interval by the trapezoidal rule. The resulting recurrence is
-
-$$
-y[n]-y[n-1] = \frac{T\Omega_c}{2}\big(x[n]+x[n-1]-y[n]-y[n-1]\big).
-$$
-
-Taking its z-transform is equivalent to replacing the continuous derivative
-variable by $(2/T)(1-z^{-1})/(1+z^{-1})$ in the prototype. On the unit circle
-this is $j(2/T)\tan(\omega/2)$, so frequencies warp as they approach Nyquist.
-To place a digital cutoff at $f_c$ Hz use the analog cutoff
-$\Omega_c=2F_s\tan(\pi f_c/F_s)$. Test this against the prototype whose cutoff
-is simply $2\pi f_c$.
-
-```{python}
-rate_warp, target_warp = 8000, 2500
-for label, analog_cutoff in (("direct", 2 * np.pi * target_warp),
-                             ("prewarped", 2 * rate_warp * np.tan(np.pi * target_warp / rate_warp))):
-    b_warp, a_warp = signal.bilinear([analog_cutoff], [1, analog_cutoff], fs=rate_warp)
-    _, response_warp = signal.freqz(b_warp, a_warp, worN=[target_warp], fs=rate_warp)
-    print(f"{label:9s}: {20 * np.log10(abs(response_warp[0])):.2f} dB at {target_warp} Hz")
-    if label == "prewarped":
-        assert np.isclose(abs(response_warp[0]), 1 / np.sqrt(2))
-```
-
 ## Structures and numerical precision
 
 A transfer function can be implemented in many ways that are equivalent in
@@ -421,7 +588,8 @@ for bits in [16, 20, 24, 32]:
 a_24 = np.round(a / 2.0 ** -24) * 2.0 ** -24
 sos_16 = np.round(sos / 2.0 ** -16) * 2.0 ** -16
 assert np.abs(np.roots(a_24)).max() > 1                            # direct form: unstable
-assert all(np.abs(np.roots(s[3:])).max() < 1 for s in sos_16)      # SOS: stable even with 16 bits
+# SOS: stable even with 16 bits
+assert all(np.abs(np.roots(s[3:])).max() < 1 for s in sos_16)
 ```
 
 With 24 fractional bits, more than most fixed-point processors offer, the
@@ -538,7 +706,9 @@ def sos_blocks(x, sections, block, reset=False):
     output = np.empty_like(x, dtype=float)
     for start in range(0, len(x), block):
         span = slice(start, start + block)
-        output[span], state = signal.sosfilt(sections, x[span], zi=initial if reset else state)
+        output[span], state = signal.sosfilt(
+            sections, x[span], zi=initial if reset else state
+        )
     return output
 
 reference_fir = signal.lfilter(fir, [1], recording)
@@ -553,8 +723,11 @@ for size in (128, 511, 2048):
         elapsed = perf_counter() - started
         per_block = elapsed / ((len(recording) + size - 1) // size)
         worst = np.max(abs(result - expected))
-        print(f"{label}, {size:4d} samples: {worst:.2e} peak error, "
-              f"{1000 * per_block:.3f} ms mean compute per {1000 * size / rate_block:.2f} ms block")
+        print(
+            f"{label}, {size:4d} samples: {worst:.2e} peak error, "
+            f"{1000 * per_block:.3f} ms mean compute per {1000 * size / rate_block:.2f} "
+            f"ms block"
+        )
         assert np.allclose(result, expected, atol=1e-11)
 ```
 
@@ -585,7 +758,9 @@ for label, process, model in (("FIR", fir_blocks, fir), ("IIR", sos_blocks, iir)
 display_samples = np.arange(8 * trial_size)
 fig, ax = plt.subplots()
 ax.plot(display_samples, (reset_output - reference_iir)[display_samples], label="reset")
-ax.plot(display_samples, (continued - reference_iir)[display_samples], label="carried state")
+ax.plot(
+    display_samples, (continued - reference_iir)[display_samples], label="carried state"
+)
 for boundary in display_samples[::trial_size]:
     ax.axvline(boundary, color="0.8", lw=0.5)
 ax.set(xlabel="sample", ylabel="error (full-scale units)")
@@ -605,12 +780,17 @@ and keeping the IIR's frequency-dependent phase in mind.
 - Windowing multiplies the ideal impulse response by a window, which convolves
   the ideal frequency response with the window's transform (@prp-windowing).
   The window fixes the attenuation; the length fixes the transition width.
-- Symmetric FIR filters have exactly linear phase (@prp-linear-phase).
+- Symmetric and antisymmetric FIR filters have exactly linear phase
+  (@prp-linear-phase, @prp-four-types); stable IIR filters cannot
+  (@prp-iir-linear-phase).
 - Parks–McClellan finds the minimax (equiripple) FIR filter, shorter than a
   window design for the same specification.
 - IIR filters meet magnitude specifications with far fewer coefficients, at the
   cost of nonlinear phase. Butterworth, Chebyshev and elliptic designs trade
   flatness for order.
+- The bilinear transform turns a stable analog filter into a stable digital one
+  and warps frequencies by $\Omega = \frac2T\tan(\omega/2)$
+  (@prp-bilinear).
 - High-order IIR filters must be implemented as cascades of second-order
   sections: direct forms are numerically fragile.
 
@@ -641,3 +821,9 @@ See @sec-solution-09 for a worked solution.
 7. **Fixed-point FIR.** Round the coefficients of the Parks–McClellan filter to
    $B$ bits and measure the stopband attenuation as a function of $B$. Is an FIR
    filter ever made unstable by rounding? What does rounding do instead?
+8. **Butterworth order.** From @eq-digital-butterworth, derive the smallest
+   order that meets $(\omega_p, \omega_s, \delta_p, \delta_s)$ when the cut-off is
+   placed so that the passband edge is met exactly. Compare with `buttord`.
+9. **Types III and IV.** Design with `firls` or `remez` a type III Hilbert
+   transformer and a type IV differentiator, and check the forced zeros of
+   @prp-four-types on both.

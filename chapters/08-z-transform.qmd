@@ -19,7 +19,9 @@ By the end of the chapter you should be able to:
 - implement a difference equation and relate it to its impulse response;
 - compute z-transforms and their regions of convergence;
 - obtain the transfer function of a difference equation;
-- decide the stability of a causal filter from its poles;
+- decide the stability of a causal filter from its poles, or directly from the
+  coefficients of a second-order section;
+- recognise all-pass and minimum-phase filters and factor a filter into both;
 - sketch a magnitude response from a pole–zero plot;
 - design a notch filter and a resonator by placing poles and zeros, and analyse
   any filter with `scipy.signal`.
@@ -48,7 +50,7 @@ def zplane(ax, b, a, title=None):
 ## Difference equations as algorithms
 
 ::: {#def-ccde}
-## Constant-coefficient difference equation
+## Difference equation
 
 A **constant-coefficient difference equation** (CCDE) relates an input $x$ and
 an output $y$ by
@@ -139,7 +141,11 @@ For $x, y$ with z-transforms converging on a common ring:
 
 ::: {.proof}
 (1) Sum of convergent series. (2) $\sum_nx[n - k]z^{-n} = z^{-k}\sum_mx[m]z^{-m}$.
-(3) For $z$ in both ROCs, $\sum_n\sum_k|x[k]||y[n - k]||z|^{-n} = \sum_k|x[k]||z|^{-k}\sum_m|y[m]||z|^{-m} < \infty$,
+(3) For $z$ in both ROCs,
+$$
+\sum_n\sum_k|x[k]|\,|y[n - k]|\,|z|^{-n} =
+\sum_k|x[k]|\,|z|^{-k}\sum_m|y[m]|\,|z|^{-m} < \infty,
+$$
 so the double series converges absolutely and can be summed in either order,
 exactly as in the proof of @thm-convolution-theorem.
 :::
@@ -232,6 +238,66 @@ plt.show()
 With $r = 1$ the filter is an **oscillator**: one impulse starts a sinusoid that
 never stops. This is a perfectly useful device, for example to generate tones,
 but not a stable filter.
+
+### Second-order sections: the stability triangle
+
+Filters are usually built from **second-order sections**, with
+$A(z) = 1 + a_1z^{-1} + a_2z^{-2}$ and real coefficients. For them stability can
+be read from $a_1$ and $a_2$ without computing any root.
+
+::: {#prp-stability-triangle}
+## Stability triangle
+
+Let $a_1, a_2$ be real. Both roots of $P(z) = z^2 + a_1z + a_2$ satisfy
+$|z| < 1$ if and only if
+$$
+|a_2| < 1 \quad\text{and}\quad |a_1| < 1 + a_2 .
+$$
+:::
+
+::: {.proof}
+Let $p_1, p_2$ be the roots, so that $a_2 = p_1p_2$ and $a_1 = -(p_1 + p_2)$.
+
+*Non-real roots.* They are conjugates, so $a_2 = |p_1|^2 > 0$, and both lie
+inside the circle exactly when $a_2 < 1$. Moreover
+$a_1^2 < 4a_2 \le (1 + a_2)^2$, so the second condition holds automatically.
+
+*Real roots.* Note that $P(1) = 1 + a_1 + a_2$ and $P(-1) = 1 - a_1 + a_2$, so
+$|a_1| < 1 + a_2$ says that $P(1) > 0$ and $P(-1) > 0$. If both roots are in
+$(-1, 1)$, then $P(\pm1) = (\pm1 - p_1)(\pm1 - p_2) > 0$ and
+$|a_2| = |p_1p_2| < 1$. Conversely, assume both conditions. Since $P(1)$ and
+$P(-1)$ are positive, an even number of roots, counted with multiplicity, lies
+in $(-1, 1)$. If there were none, both would be greater than 1 or both less than
+$-1$ (one on each side would make $P(\pm1) < 0$), and then $a_2 = p_1p_2 > 1$,
+a contradiction. So both are inside.
+:::
+
+The set of stable pairs $(a_1, a_2)$ is a triangle. We compare the criterion
+with the computed roots on a grid:
+
+```{python}
+#| label: fig-stability-triangle
+#| fig-cap: "Pairs $(a_1, a_2)$ for which both roots of $z^2 + a_1z + a_2$ are inside the unit circle (computed numerically). They fill the triangle $|a_2| < 1$, $|a_1| < 1 + a_2$ (black). Below the dashed parabola the roots are real."
+a1_grid, a2_grid = np.meshgrid(np.linspace(-2.5, 2.5, 126), np.linspace(-1.5, 1.5, 76))
+radius = np.array(
+    [np.abs(np.roots([1, p, q])).max() for p, q in zip(a1_grid.ravel(), a2_grid.ravel())]
+).reshape(a1_grid.shape)
+inside = (np.abs(a2_grid) < 1) & (np.abs(a1_grid) < 1 + a2_grid)
+
+clear = np.abs(radius - 1) > 1e-6                       # ignore the boundary itself
+assert np.array_equal((radius < 1)[clear], inside[clear])
+
+fig, ax = plt.subplots(figsize=(5, 3.2))
+ax.plot(a1_grid[radius < 1], a2_grid[radius < 1], ".", ms=2)
+ax.plot([-2, 2, 0, -2], [1, 1, -1, 1], "k", lw=1)
+parabola = np.linspace(-2, 2, 100)
+ax.plot(parabola, parabola ** 2 / 4, "k--", lw=0.8)
+ax.set_xlabel("$a_1$"); ax.set_ylabel("$a_2$")
+plt.show()
+```
+
+This is the second-order case of the **Jury criterion**, which treats any
+degree [@jury1964]; we will only need this one.
 
 ## Reading a frequency response from poles and zeros
 
@@ -336,6 +402,107 @@ plt.show()
 :::
 ::::
 
+## All-pass and minimum-phase filters {#sec-all-pass}
+
+Two filters can have the same magnitude response and different phase responses.
+This section describes exactly that freedom.
+
+::: {#def-all-pass}
+## All-pass filter
+
+A stable filter is **all-pass** if $|H(e^{j\omega})| = 1$ for every $\omega$. It
+changes the phase of each sinusoid and leaves its amplitude alone.
+:::
+
+::: {#prp-all-pass}
+## Rational all-pass filters
+
+Let $A(z) = 1 + a_1z^{-1} + \cdots + a_Kz^{-K}$ have real coefficients and all
+its roots inside the unit circle. Then
+$$
+H(z) = \frac{a_K + a_{K-1}z^{-1} + \cdots + z^{-K}}{A(z)}
+$$
+is all-pass: the numerator has the coefficients of the denominator in reverse
+order.
+:::
+
+::: {.proof}
+The numerator is $B(z) = z^{-K}A(z^{-1})$. On the unit circle
+$B(e^{j\omega}) = e^{-j\omega K}A(e^{-j\omega}) =
+e^{-j\omega K}\,\overline{A(e^{j\omega})}$, because the coefficients are real.
+Hence $|B(e^{j\omega})| = |A(e^{j\omega})|$.
+:::
+
+The zeros of this filter are the reciprocals $1/p_i$ of its poles $p_i$: all
+outside the circle.
+
+::: {#def-minimum-phase}
+## Minimum-phase filter
+
+A causal rational filter is **minimum phase** if all its poles and all its zeros
+are inside the unit circle. Then it is stable, and so is its causal inverse
+$A(z)/B(z)$ when $b_0 \ne 0$.
+:::
+
+::: {#prp-minimum-phase}
+## Minimum-phase and all-pass factorisation
+
+Let $H$ be a causal, stable rational filter with real coefficients, $b_0 \ne 0$
+and no zeros on the unit circle. Then $H = H_{\min}H_{\mathrm{ap}}$ with
+$H_{\min}$ minimum phase and $H_{\mathrm{ap}}$ all-pass. In particular
+$|H(e^{j\omega})| = |H_{\min}(e^{j\omega})|$.
+:::
+
+::: {.proof}
+Take a zero $z_0$ with $|z_0| > 1$ and put $c = 1/\overline{z_0}$, so $|c| < 1$.
+The factor of the numerator that carries it can be written as
+$$
+1 - z_0z^{-1} = \Big[-z_0\,(1 - cz^{-1})\Big]\cdot
+\frac{z^{-1} - \overline{c}}{1 - cz^{-1}} .
+$$
+The bracket has its zero at $c$, inside the circle. The fraction is all-pass:
+on the circle, $|e^{-j\omega} - \overline{c}| = |1 - \overline{c}\,e^{j\omega}| =
+|1 - ce^{-j\omega}|$. Do this for every zero outside the circle. The brackets,
+with the remaining factors, form $H_{\min}$, and the fractions form
+$H_{\mathrm{ap}}$. Non-real zeros come in conjugate pairs, so both products have
+real coefficients.
+:::
+
+The next experiment moves the zero at $z = 2$ of a filter to $z = 0.5$. The
+magnitude response does not change, but the minimum-phase version delivers its
+energy earlier.
+
+```{python}
+#| label: fig-minimum-phase
+#| fig-cap: "Two filters with the same magnitude response, one with a zero outside the unit circle and its minimum-phase version. Left: impulse responses. Right: energy received up to sample $n$, which the minimum-phase filter delivers sooner."
+b = np.poly([2.0, -0.4])                                # zeros at 2 and -0.4
+a = np.poly([0.7, -0.2])
+b_min = -2.0 * np.poly([0.5, -0.4])                     # zero 2 moved to 1/2
+b_ap, a_ap = [-0.5, 1.0], [1.0, -0.5]                   # all-pass with zero 2, pole 1/2
+
+impulse = np.zeros(40); impulse[0] = 1
+h = signal.lfilter(b, a, impulse)
+h_min = signal.lfilter(b_min, a, impulse)
+assert np.allclose(h, signal.lfilter(b_ap, a_ap, h_min))             # H = Hmin * Hap
+w = np.linspace(0, np.pi, 200)
+assert np.allclose(np.abs(signal.freqz(b, a, w)[1]),
+                   np.abs(signal.freqz(b_min, a, w)[1]))
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 2.8))
+for response, label, marker in [(h, "original", "o"), (h_min, "minimum phase", "x")]:
+    ax1.plot(response[:12], marker + "-", label=label)
+    ax2.plot(np.cumsum(response ** 2)[:12], marker + "-", label=label)
+ax1.set_xlabel("$n$"); ax2.set_xlabel("$n$"); ax1.legend(fontsize=8)
+ax1.set_title("impulse response", fontsize=10)
+ax2.set_title("energy so far", fontsize=10)
+plt.tight_layout()
+plt.show()
+```
+
+All-pass filters are useful on their own: a first-order one delays low
+frequencies by any fraction of a sample, which is how @sec-pedalboard tunes a
+synthetic string.
+
 ## Analysing filters with `scipy.signal`
 
 Most of the analysis of this chapter is one function call:
@@ -380,6 +547,11 @@ print("freqz agrees with the distances to poles and zeros")
   $B(z)/A(z)$ (@thm-transfer-function).
 - A causal rational filter is stable if and only if all its poles are inside
   the unit circle (@thm-stability-poles).
+- For real second-order sections, stability is the triangle $|a_2| < 1$,
+  $|a_1| < 1 + a_2$ (@prp-stability-triangle).
+- All-pass filters change only the phase (@prp-all-pass); every stable rational
+  filter without zeros on the circle is a minimum-phase filter times an
+  all-pass one (@prp-minimum-phase).
 - $|H(e^{j\omega})|$ is a ratio of distances from $e^{j\omega}$ to the zeros and the
   poles: zeros make dips, poles make peaks. Notches and resonators are designed
   by placing them.
@@ -405,9 +577,9 @@ See @sec-solution-08 for a worked solution.
    Find the transfer function of the filter that undoes it, and show that it is
    causal and stable exactly when $|\alpha| < 1$. Remove a simulated echo from a
    recording.
-6. **Minimum phase.** Two FIR filters, $1 - 0.5z^{-1}$ and $-0.5 + z^{-1}$, have
-   the same magnitude response. Prove it, and compare their phase responses and
-   the way their impulse responses distribute energy over time.
+6. **Same magnitude, different timing.** Show that $1 - 0.5z^{-1}$ and
+   $-0.5 + z^{-1}$ are related by an all-pass factor, say which one is minimum
+   phase, and compare their group delays.
 7. **A digital oscillator.** Use the recursion with poles on the unit circle to
    generate a 440 Hz tone at $F_s = 8$ kHz. Run it for $10^6$ samples and measure
    the drift of its amplitude caused by rounding errors. Compare with

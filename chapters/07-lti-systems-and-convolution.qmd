@@ -25,6 +25,8 @@ By the end of the chapter you should be able to:
 - implement the moving average and the leaky integrator, recursively and by
   convolution;
 - compute and measure a frequency response, and use the convolution theorem;
+- say how long a filter takes to reach its steady state, and compute its phase
+  delay and group delay;
 - design a matched filter and explain why it is optimal.
 
 ```{python}
@@ -70,7 +72,8 @@ def is_linear(system, L=200, trials=5):
 def is_time_invariant(system, L=200, k=7, trials=5):
     for _ in range(trials):
         x = rng.normal(size=L)
-        delayed_in = np.r_[np.zeros(k), x[:-k]]                 # S^k x, truncated to L samples
+        # S^k x, truncated to L samples
+        delayed_in = np.r_[np.zeros(k), x[:-k]]
         delayed_out = np.r_[np.zeros(k), system(x)[:-k]]        # S^k T x
         if not np.allclose(system(delayed_in)[k: L - 10], delayed_out[k: L - 10]):
             return False
@@ -78,11 +81,15 @@ def is_time_invariant(system, L=200, k=7, trials=5):
 
 n = np.arange(200)
 systems = {
-    "3-point average  y[n] = (x[n]+x[n-1]+x[n-2])/3": lambda x: np.convolve(x, np.ones(3) / 3)[: len(x)],
-    "square           y[n] = x[n]^2":                 lambda x: x ** 2,
-    "offset           y[n] = x[n] + 1":               lambda x: x + 1,
-    "ramp gain        y[n] = n x[n]":                 lambda x: np.arange(len(x)) * x,
-    "down-sample      y[n] = x[2n]":                  lambda x: np.r_[x[::2], np.zeros(len(x) - len(x[::2]))],
+    "3-point average  y[n] = (x[n]+x[n-1]+x[n-2])/3": lambda x: np.convolve(
+        x, np.ones(3) / 3
+    )[: len(x)],
+    "square           y[n] = x[n]^2": lambda x: x**2,
+    "offset           y[n] = x[n] + 1": lambda x: x + 1,
+    "ramp gain        y[n] = n x[n]": lambda x: np.arange(len(x)) * x,
+    "down-sample      y[n] = x[2n]": lambda x: np.r_[
+        x[::2], np.zeros(len(x) - len(x[::2]))
+    ],
 }
 for name, T in systems.items():
     print(f"{name}   linear: {is_linear(T)!s:5}  time-invariant: {is_time_invariant(T)}")
@@ -142,8 +149,10 @@ Whenever the sums converge absolutely:
 
 ::: {.proof}
 (1) Substitute $m = n - k$ in $\sum_k x[k]h[n - k]$. (2) Both sides equal
-$\sum_k\sum_m x[k]h[m]g[n - k - m]$; absolute convergence allows the order of
-summation to be changed. (3) Linearity of the sum. (4) Only the term $k = n$
+$$
+\sum_k\sum_m x[k]\,h[m]\,g[n - k - m];
+$$
+absolute convergence allows the order of summation to be changed. (3) Linearity of the sum. (4) Only the term $k = n$
 (respectively $k = n - k_0$) survives.
 :::
 
@@ -273,7 +282,10 @@ ax.set_xlabel("day"); ax.legend(fontsize=8)
 plt.show()
 
 for name, y in [("moving average", moving), ("leaky integrator", leaky)]:
-    print(f"{name:17s}: noise std after smoothing {np.std((y - clean)[60:200]):.2f} (before: 2.00)")
+    print(
+        f"{name:17s}: noise std after smoothing {np.std((y - clean)[60:200]):.2f} "
+        f"(before: 2.00)"
+    )
 ```
 
 ## The frequency response
@@ -340,8 +352,8 @@ leaky integrator $H(e^{j\omega}) = \frac{1 - \lambda}{1 - \lambda e^{-j\omega}}$
 equal 1 at $\omega = 0$, letting constant signals through unchanged, and are
 smaller at high frequencies: they are **low-pass** filters. We measure the
 magnitude response by feeding sinusoids and comparing output and input
-amplitudes once the transient has died out, exactly as one would with a signal
-generator and an oscilloscope:
+amplitudes once the start-up transient has died out (@sec-transient makes this
+precise), exactly as one would with a signal generator and an oscilloscope:
 
 ```{python}
 #| label: fig-frequency-response
@@ -354,11 +366,16 @@ def measured_gain(filter_fn, w, L=3000):
     n = np.arange(L)
     y = filter_fn(np.cos(w * n + 0.3))
     steady = y[L // 2:]                                     # skip the transient
-    return np.sqrt(2 * np.mean(steady ** 2))                # amplitude from the power A^2/2
+    # amplitude from the power A^2/2
+    return np.sqrt(2 * np.mean(steady ** 2))
 
 w_test = np.linspace(0.05, 3.1, 25)
-g_ma = [measured_gain(lambda x: np.convolve(x, np.ones(M) / M)[: len(x)], w) for w in w_test]
-g_li = [measured_gain(lambda x: signal.lfilter([1 - lam], [1, -lam], x), w) for w in w_test]
+g_ma = [
+    measured_gain(lambda x: np.convolve(x, np.ones(M) / M)[: len(x)], w) for w in w_test
+]
+g_li = [
+    measured_gain(lambda x: signal.lfilter([1 - lam], [1, -lam], x), w) for w in w_test
+]
 
 fig, ax = plt.subplots()
 ax.plot(omega, H_ma, label="moving average"); ax.plot(w_test, g_ma, ".", color="C0")
@@ -391,7 +408,12 @@ import matplotlib.pyplot as plt
 
 M = 7
 days = np.arange(120)
-sales = 100 + 0.5 * days + 20 * np.cos(2 * np.pi * days / 7) + 10 * np.sin(4 * np.pi * days / 7)
+sales = (
+    100
+    + 0.5 * days
+    + 20 * np.cos(2 * np.pi * days / 7)
+    + 10 * np.sin(4 * np.pi * days / 7)
+)
 smooth = np.convolve(sales, np.ones(M) / M, mode="valid")
 
 plt.plot(days, sales, color="0.7", label="sales")
@@ -401,6 +423,160 @@ plt.show()
 ```
 :::
 ::::
+
+## Transient and steady state {#sec-transient}
+
+@thm-eigenfunctions assumes that the exponential has been entering the filter
+since $n = -\infty$. A real signal starts at some instant. What does the filter
+do then?
+
+::: {#prp-transient}
+## Response to an exponential that is switched on
+
+Let $h$ be causal and absolutely summable, and let $x[n] = e^{j\omega n}u[n]$.
+Then $y = x * h$ satisfies, for every $n \ge 0$,
+$$
+\Big|y[n] - H(e^{j\omega})\,e^{j\omega n}\Big| \le \sum_{k > n} |h[k]| .
+$$
+The right side tends to 0 as $n \to \infty$. If $h$ is FIR with
+$h[k] = 0$ for $k \ge M$, it is exactly 0 for $n \ge M - 1$.
+:::
+
+::: {.proof}
+Since $x[n - k] = 0$ for $k > n$ and $h[k] = 0$ for $k < 0$,
+$y[n] = \sum_{k=0}^{n} h[k]e^{j\omega(n - k)}$. The full series
+$\sum_{k \ge 0} h[k]e^{j\omega(n - k)}$ equals $H(e^{j\omega})e^{j\omega n}$, so the
+difference is $-\sum_{k > n} h[k]e^{j\omega(n - k)}$, whose modulus is at most
+$\sum_{k > n}|h[k]|$. This is the tail of a convergent series.
+:::
+
+The output is therefore the **steady-state response**
+$H(e^{j\omega})e^{j\omega n}$ plus a **transient** that dies out. An FIR filter
+with $M$ coefficients needs $M - 1$ samples; a recursive filter never finishes
+exactly, but for the leaky integrator the bound is $\lambda^{n+1}$, so one can
+compute how many samples to discard.
+
+```{python}
+#| label: fig-transient
+#| fig-cap: "A sinusoid switched on at $n = 0$. Distance between the output and the steady-state response for the leaky integrator with $\\lambda = 0.9$ (with the bound $\\lambda^{n+1}$) and for the 15-point moving average, whose transient ends after 14 samples."
+n = np.arange(100)
+w0 = 0.2
+x = np.exp(1j * w0 * n)                                 # zero before n = 0
+H_leaky = (1 - lam) / (1 - lam * np.exp(-1j * w0))
+H_moving = np.exp(-1j * w0 * np.arange(M)).sum() / M
+
+err_leaky = np.abs(signal.lfilter([1 - lam], [1, -lam], x) - H_leaky * x)
+err_moving = np.abs(np.convolve(x, np.ones(M) / M)[: n.size] - H_moving * x)
+
+fig, ax = plt.subplots()
+ax.semilogy(n, err_leaky, ".", label="leaky integrator")
+ax.semilogy(n, lam ** (n + 1), "--", label=r"bound $\lambda^{n+1}$")
+ax.semilogy(n[: M - 1], err_moving[: M - 1], ".", label="moving average")
+ax.set_xlabel("$n$"); ax.set_ylabel("distance to steady state"); ax.legend(fontsize=8)
+plt.show()
+
+assert np.all(err_leaky <= lam ** (n + 1) + 1e-12)
+assert err_moving[M - 1:].max() < 1e-12
+print(f"samples until the leaky transient is below 1 %: {np.argmax(err_leaky < 0.01)}")
+```
+
+## Phase delay and group delay {#sec-group-delay}
+
+The phase response says by what angle each sinusoid is shifted. An angle is
+easier to interpret as a time. Where $H(e^{j\omega}) \ne 0$, write
+$H(e^{j\omega}) = |H(e^{j\omega})|\,e^{j\theta(\omega)}$ with $\theta$ chosen
+continuous in $\omega$.
+
+::: {#def-group-delay}
+## Phase delay and group delay
+
+On an interval where $H(e^{j\omega}) \ne 0$ and $\theta$ is differentiable, the
+**phase delay** and the **group delay** of the filter are
+$$
+\tau_{\mathrm p}(\omega) = -\frac{\theta(\omega)}{\omega} \quad (\omega \ne 0),
+\qquad
+\tau_{\mathrm g}(\omega) = -\theta'(\omega),
+$$
+both measured in samples.
+:::
+
+The phase delay is the delay of a single sinusoid: by @thm-eigenfunctions,
+$\cos(\omega n)$ comes out as a multiple of $\cos(\omega(n - \tau_{\mathrm p}))$.
+The group delay is the delay of the slow *envelope* of a group of nearby
+frequencies, which is where a signal usually carries its information.
+
+::: {#prp-group-delay}
+## Delay of a two-tone signal
+
+Let $h$ be real, $0 < \delta < \omega_0 < \pi - \delta$, and suppose the
+magnitude response takes the same value $G > 0$ at $\omega_0 - \delta$ and
+$\omega_0 + \delta$. Put $\theta_\pm = \theta(\omega_0 \pm \delta)$. The steady-state
+response to $x[n] = 2\cos(\delta n)\cos(\omega_0 n)$ is
+$$
+y[n] = 2G\cos\big(\delta\,(n - D_{\mathrm e})\big)\,
+          \cos\big(\omega_0\,(n - D_{\mathrm c})\big),
+$$
+with
+$$
+D_{\mathrm e} = -\frac{\theta_+ - \theta_-}{2\delta},
+\qquad
+D_{\mathrm c} = -\frac{\theta_+ + \theta_-}{2\omega_0}.
+$$
+If $\theta$ is differentiable at $\omega_0$, then
+$D_{\mathrm e} \to \tau_{\mathrm g}(\omega_0)$ and
+$D_{\mathrm c} \to \tau_{\mathrm p}(\omega_0)$ as $\delta \to 0$.
+:::
+
+::: {.proof}
+$x[n] = \cos((\omega_0 + \delta)n) + \cos((\omega_0 - \delta)n)$. By
+@thm-eigenfunctions, $y[n] = G\cos((\omega_0 + \delta)n + \theta_+) +
+G\cos((\omega_0 - \delta)n + \theta_-)$. The identity
+$\cos a + \cos b = 2\cos\frac{a - b}{2}\cos\frac{a + b}{2}$ gives
+$2G\cos(\delta n + \tfrac{\theta_+ - \theta_-}{2})
+\cos(\omega_0 n + \tfrac{\theta_+ + \theta_-}{2})$, which is the formula. The two
+limits are the definition of the derivative and the continuity of $\theta$.
+:::
+
+To see the two delays differ we need a filter that changes only the phase. The
+recursion $y[n] = -a\,y[n-1] + a\,x[n] + x[n-1]$ with real $|a| < 1$ has
+$H(e^{j\omega}) = (a + e^{-j\omega})/(1 + ae^{-j\omega})$. Numerator and
+denominator have the same modulus, so $|H(e^{j\omega})| = 1$ at every frequency.
+
+```{python}
+#| label: fig-group-delay
+#| fig-cap: "A two-tone signal through a filter of unit gain. The envelope of the output (dashed: the prediction) is delayed by the group delay, about 6 samples, while the carrier moves by the phase delay, about 8."
+a_ap = -0.8
+w0, d = 0.3, 0.03
+n = np.arange(600)
+x = 2 * np.cos(d * n) * np.cos(w0 * n)
+y = signal.lfilter([a_ap, 1], [1, a_ap], x)
+
+def theta(w):
+    return np.angle((a_ap + np.exp(-1j * w)) / (1 + a_ap * np.exp(-1j * w)))
+
+D_env = -(theta(w0 + d) - theta(w0 - d)) / (2 * d)
+D_car = -(theta(w0 + d) + theta(w0 - d)) / (2 * w0)
+predicted = 2 * np.cos(d * (n - D_env)) * np.cos(w0 * (n - D_car))
+assert np.allclose(y[200:], predicted[200:])             # after the transient
+
+fig, ax = plt.subplots()
+view = slice(200, 420)
+ax.plot(n[view], x[view], color="0.7", label="input")
+ax.plot(n[view], y[view], label="output")
+ax.plot(n[view], 2 * np.cos(d * (n - D_env))[view], "k--", lw=0.8, label="envelope")
+ax.set_xlabel("$n$"); ax.legend(fontsize=8, loc="upper right")
+plt.show()
+
+_, tau_g = signal.group_delay(([a_ap, 1], [1, a_ap]), w=[w0])
+print(f"envelope delay {D_env:.2f}, group delay at w0 {tau_g[0]:.2f}, "
+      f"carrier delay {D_car:.2f} samples")
+```
+
+When $\theta(\omega) = -\omega D$ on a band, both delays equal the constant $D$
+there: all frequencies are delayed alike and the shape of a signal in that band
+is preserved. This is the **linear phase** of the moving average, with
+$D = (M-1)/2$. `scipy.signal.group_delay` computes $\tau_{\mathrm g}$ from the
+coefficients of a filter.
 
 ## Convolution in continuous time
 
@@ -531,6 +707,10 @@ filter, and @sec-modem will build one.
 - Complex exponentials pass through LTI filters scaled by the frequency
   response $H(e^{j\omega})$ (@thm-eigenfunctions), and convolution becomes
   multiplication of DTFTs (@thm-convolution-theorem).
+- A switched-on sinusoid produces a steady-state response plus a transient
+  bounded by the tail of $|h|$ (@prp-transient).
+- Phase delay $-\theta(\omega)/\omega$ is the delay of a sinusoid; group delay
+  $-\theta'(\omega)$ is the delay of an envelope (@prp-group-delay).
 - Continuous-time convolution is the limit of discrete convolution of samples.
 - The matched filter, the reversed pulse, maximises the output SNR in white
   noise (@thm-matched-filter).
@@ -564,3 +744,10 @@ See @sec-solution-07 for a worked solution.
    chirp pulse and with a rectangular pulse of equal energy. Do the output SNRs
    differ? Do the shapes of the output peaks? Relate your answer to
    @thm-matched-filter and to Exercise 8 of @sec-signals-as-vectors.
+8. **Envelope and carrier.** In the two-tone experiment, try
+   $a = -0.95, -0.5, 0.5$ and $\delta = 0.01, 0.1$. When is the envelope delay
+   larger than the carrier delay? How well does $\tau_{\mathrm g}(\omega_0)$
+   approximate $D_{\mathrm e}$ as $\delta$ grows?
+9. **How long to wait.** For the leaky integrator, derive the smallest $n$ with
+   $\lambda^{n+1} < \varepsilon$ and evaluate it for $\lambda = 0.9, 0.99, 0.999$
+   and $\varepsilon = 0.01$.

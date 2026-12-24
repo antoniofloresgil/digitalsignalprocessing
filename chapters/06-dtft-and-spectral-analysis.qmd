@@ -32,7 +32,8 @@ rng = np.random.default_rng(6)
 plt.rcParams["figure.figsize"] = (7, 3)
 
 def dtft(x, n, omega):
-    """DTFT of the finite-support signal with values x at indices n, at frequencies omega."""
+    """DTFT of the finite-support signal with values x at indices n, at frequencies
+    omega."""
     return np.exp(-1j * np.outer(omega, n)) @ x
 
 def db(v):
@@ -115,11 +116,15 @@ omega = np.linspace(-np.pi, np.pi, 1001)
 w = omega[::25]
 
 N = 8
-pulse_closed = np.where(np.isclose(omega, 0), N,
-                        np.abs(np.sin(omega * N / 2) / np.sin(np.where(omega == 0, 1, omega) / 2)))
+pulse_closed = np.where(
+    np.isclose(omega, 0),
+    N,
+    np.abs(np.sin(omega * N / 2) / np.sin(np.where(omega == 0, 1, omega) / 2)),
+)
 exp_closed = np.abs(1 / (1 - 0.8 * np.exp(-1j * omega)))
 
-n_long = np.arange(200)                                    # 0.8^200 ≈ 4e-20: truncation is harmless
+# 0.8^200 ≈ 4e-20: truncation is harmless
+n_long = np.arange(200)
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 2.8))
 ax1.plot(omega, pulse_closed)
 ax1.plot(w, np.abs(dtft(np.ones(N), np.arange(N), w)), ".", color="C3")
@@ -133,7 +138,7 @@ plt.tight_layout()
 plt.show()
 
 assert np.allclose(np.abs(dtft(np.ones(N), np.arange(N), omega)), pulse_closed)
-assert np.allclose(dtft(0.8 ** n_long, n_long, omega), 1 / (1 - 0.8 * np.exp(-1j * omega)))
+assert np.allclose(dtft(0.8**n_long, n_long, omega), 1 / (1 - 0.8 * np.exp(-1j * omega)))
 ```
 
 The pulse transform has a **main lobe** around $\omega = 0$, of width $4\pi/N$
@@ -171,7 +176,13 @@ x = np.cos(2 * np.pi * 0.21 * np.arange(L))
 fig, ax = plt.subplots()
 for N, style in [(1024, "-"), (128, "."), (16, "o")]:
     k = np.arange(N // 2 + 1)
-    ax.plot(2 * np.pi * k / N, np.abs(np.fft.fft(x, N)[: N // 2 + 1]), style, label=f"N = {N}", ms=5)
+    ax.plot(
+        2 * np.pi * k / N,
+        np.abs(np.fft.fft(x, N)[: N // 2 + 1]),
+        style,
+        label=f"N = {N}",
+        ms=5,
+    )
 ax.set_xlabel(r"$\omega$")
 ax.legend()
 plt.show()
@@ -242,7 +253,10 @@ ax.legend()
 plt.show()
 
 for name, (hw, sl) in results.items():
-    print(f"{name:7s}: first zero at {hw * L / np.pi:.2f}·π/L, highest side lobe {sl:.1f} dB")
+    print(
+        f"{name:7s}: first zero at {hw * L / np.pi:.2f}·π/L, highest side lobe {sl:.1f} "
+        f"dB"
+    )
 assert abs(results["boxcar"][1] + 13.3) < 0.3 and abs(results["hann"][1] + 31.5) < 0.3
 ```
 
@@ -421,7 +435,9 @@ fig, axes = plt.subplots(1, 2, figsize=(7, 3), sharey=True)
 for ax, L in zip(axes, [32, 512]):
     f, tt, S = signal.spectrogram(x, fs, window="hann", nperseg=L, noverlap=L * 3 // 4)
     ax.pcolormesh(tt, f, 10 * np.log10(S + 1e-12), shading="auto", cmap="viridis")
-    ax.set_title(f"L = {L}: {fs / L:.0f} Hz bins, {1000 * L / fs:.0f} ms segments", fontsize=9)
+    ax.set_title(
+        f"L = {L}: {fs / L:.0f} Hz bins, {1000 * L / fs:.0f} ms segments", fontsize=9
+    )
     ax.set_xlabel("time (s)")
 axes[0].set_ylabel("frequency (Hz)")
 plt.tight_layout()
@@ -445,7 +461,9 @@ def short_time_edit(x, rate, edit=False):
     padded = np.pad(x, length)
     output = np.zeros_like(padded)
     weights = np.zeros_like(padded)
-    band = (np.fft.rfftfreq(length, 1 / rate) >= 1300) & (np.fft.rfftfreq(length, 1 / rate) <= 1700)
+    band = (np.fft.rfftfreq(length, 1 / rate) >= 1300) & (
+        np.fft.rfftfreq(length, 1 / rate) <= 1700
+    )
     for start in range(0, len(padded) - length + 1, hop):
         span = slice(start, start + length)
         coefficients = np.fft.rfft(window * padded[span])
@@ -467,7 +485,10 @@ edited = short_time_edit(received_edit, sample_rate, edit=True)
 assert np.allclose(restored, received_edit, atol=1e-12)
 middle_burst = (0.24 < t_edit) & (t_edit < 0.36)
 for region in ((0.19 < t_edit) & (t_edit < 0.22), middle_burst):
-    print(f"edited RMS error against the clean tone: {np.sqrt(np.mean((edited[region] - target[region])**2)):.4f}")
+    print(
+        f"edited RMS error against the clean tone: "
+        f"{np.sqrt(np.mean((edited[region] - target[region])**2)):.4f}"
+    )
 ```
 
 Compare the burst interior with its onset. Increasing the frame length
@@ -588,8 +609,10 @@ $$
 :::
 
 When $X$ is also absolutely integrable, the **inversion formula**
-$x(t) = \int_{-\infty}^{\infty}X(f)\,e^{j2\pi ft}\,df$ holds at every point where
-$x$ is continuous. This is the continuous analogue of @prp-dtft-basics; it is
+$$
+x(t) = \int_{-\infty}^{\infty}X(f)\,e^{j2\pi ft}\,df
+$$
+holds at every point where $x$ is continuous. This is the continuous analogue of @prp-dtft-basics; it is
 proved as @thm-fourier-inversion. The transform extends to finite-energy
 signals, with Parseval's identity $\int|x(t)|^2dt = \int|X(f)|^2df$
 (@thm-plancherel).
@@ -637,7 +660,8 @@ and rebuilt it perfectly at $F_s = 2.5$ Hz. A numerical check of the transform:
 
 ```{python}
 dt = 0.01
-t = np.arange(-2000, 2000, dt)                          # long interval: sinc^2 decays like 1/t^2
+# long interval: sinc^2 decays like 1/t^2
+t = np.arange(-2000, 2000, dt)
 x = np.sinc(t) ** 2
 for f in [0.0, 0.25, 0.5, 0.9, 1.0, 1.5]:
     X = np.sum(x * np.exp(-2j * np.pi * f * t)) * dt

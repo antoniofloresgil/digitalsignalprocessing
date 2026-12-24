@@ -28,7 +28,7 @@ rng = np.random.default_rng(12)
 plt.rcParams["figure.figsize"] = (7, 3)
 
 def quantize(x, bits, x_min=-1.0, x_max=1.0):
-    """Uniform quantizer of Definition 1.1 (saturating, mid-rise)."""
+    """Uniform quantizer of Chapter 1 (saturating, mid-rise)."""
     levels = 2 ** bits
     step = (x_max - x_min) / levels
     index = np.clip(np.floor((x - x_min) / step), 0, levels - 1)
@@ -92,7 +92,7 @@ we will examine when the uniform model remains a good approximation.
 
 The quantizer $Q$ of @def-uniform-quantizer is a deterministic, nonlinear
 function. Analysing a nonlinear system is hard; analysing an LTI system plus
-noise is what Parts II and III and @sec-noise are about. The standard model
+noise is what Parts II and III are about. The standard model
 replaces the first by the second.
 
 ::: {#def-quantization-noise-model}
@@ -124,7 +124,8 @@ for ax, w0, name in zip(axes, [2 * np.pi * 50 / N, 2 * np.pi * 0.0123456789 * np
                         ["commensurate frequency", "incommensurate frequency"]):
     x = 0.999 * np.cos(w0 * n)
     e = quantize(x, bits) - x
-    P = np.abs(np.fft.rfft(e)) ** 2 / N                  # periodogram, same scale as the PSD
+    # periodogram, same scale as the PSD
+    P = np.abs(np.fft.rfft(e)) ** 2 / N
     ax.semilogy(np.linspace(0, np.pi, len(P)), P, lw=0.5)
     ax.axhline(Delta ** 2 / 12, color="C3", ls="--", lw=1)
     ax.set_title(name, fontsize=10)
@@ -199,7 +200,10 @@ bits = 8
 Delta = 2 / 2 ** bits
 x = 1.3 * Delta * np.sin(2 * np.pi * 0.0071 * n)
 dither = rng.uniform(-Delta / 2, Delta / 2, N) + rng.uniform(-Delta / 2, Delta / 2, N)
-outputs = {"no dither": quantize(x, bits), "triangular dither": quantize(x + dither, bits)}
+outputs = {
+    "no dither": quantize(x, bits),
+    "triangular dither": quantize(x + dither, bits),
+}
 
 fig, axes = plt.subplots(2, 2, figsize=(7, 4.6), sharey="row")
 for col, (name, y) in enumerate(outputs.items()):
@@ -259,7 +263,8 @@ speech_like /= np.sqrt(np.mean(speech_like ** 2))               # unit power
 
 curves = {"uniform, 8 bits": [], "uniform, 13 bits": [], "mu-law, 8 bits": []}
 for L in levels_db:
-    x = np.clip(10 ** (L / 20) * speech_like / 4, -1, 1)          # rms of 0 dB is 1/4 of full scale
+    # rms of 0 dB is 1/4 of full scale
+    x = np.clip(10 ** (L / 20) * speech_like / 4, -1, 1)
     curves["uniform, 8 bits"].append(snr_db(x, quantize(x, 8)))
     curves["uniform, 13 bits"].append(snr_db(x, quantize(x, 13)))
     curves["mu-law, 8 bits"].append(snr_db(x, mu_law(x, 8)))
@@ -309,7 +314,8 @@ def sar_adc(v, bits, v_min=-1.0, v_max=1.0):
     code = 0
     for bit in reversed(range(bits)):
         trial = code | (1 << bit)
-        if v_min + trial * step <= v:            # comparator: DAC threshold below the input?
+        # comparator: DAC threshold below the input?
+        if v_min + trial * step <= v:
             code = trial
     return code
 
@@ -366,13 +372,15 @@ pre-emphasis filter. We simulate a DAC on a fine grid and measure both effects.
 ```{python}
 #| label: fig-zoh-dac
 #| fig-cap: "Spectrum of a zero-order-hold DAC output for tones at 1, 2 and 3.5 kHz, $F_s = 8$ kHz. The tones are followed by images around multiples of 8 kHz, all under the $|\\mathrm{sinc}(fT)|$ envelope (dashed); the tones themselves are attenuated by the droop."
-fs, up = 8000, 32                                   # 32 fine points per sample = "continuous" time
+# 32 fine points per sample = "continuous" time
+fs, up = 8000, 32
 n = np.arange(1 << 12)
 tones = [1000, 2000, 3500]
 x = sum(np.cos(2 * np.pi * f * n / fs) for f in tones)
 y = np.repeat(x, up)                                # zero-order hold
 fine = fs * up
-spec = np.abs(np.fft.rfft(y * np.hanning(len(y)))) / (len(y) / 4)   # tone of amplitude 1 -> height 1
+# tone of amplitude 1 -> height 1
+spec = np.abs(np.fft.rfft(y * np.hanning(len(y)))) / (len(y) / 4)
 f = np.fft.rfftfreq(len(y), 1 / fine)
 
 fig, ax = plt.subplots()
@@ -384,7 +392,10 @@ plt.show()
 
 for ft in tones:
     measured = 20 * np.log10(spec[np.argmin(np.abs(f - ft))])
-    print(f"{ft} Hz: measured {measured:6.2f} dB, predicted {20 * np.log10(np.sinc(ft / fs)):6.2f} dB")
+    print(
+        f"{ft} Hz: measured {measured:6.2f} dB, predicted "
+        f"{20 * np.log10(np.sinc(ft / fs)):6.2f} dB"
+    )
     assert abs(measured - 20 * np.log10(np.sinc(ft / fs))) < 0.1
 ```
 

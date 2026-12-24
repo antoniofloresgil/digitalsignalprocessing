@@ -101,7 +101,9 @@ A microphone records 50 ms of a note at $F_s = 8$ kHz, buried in noise. We
 compare the recording with ideal tones of the seven notes of a C-major scale,
 using the cosine similarity. Since a tone may start at any point of its cycle,
 we compare with both a cosine and a sine at each frequency and combine the
-two; @sec-complex-numbers will show that this pair is really one complex
+two. (The result still depends a little on the starting point, because over
+50 ms the cosine and the sine are not exactly orthogonal nor of equal norm.)
+@sec-complex-numbers will show that this pair is really one complex
 exponential.
 
 ```{python}
@@ -110,7 +112,9 @@ n = np.arange(400)                                   # 50 ms
 notes = {"C": 261.63, "D": 293.66, "E": 329.63, "F": 349.23,
          "G": 392.00, "A": 440.00, "B": 493.88}
 
-recording = 0.3 * np.cos(2 * np.pi * notes["G"] * n / fs + 1.1) + rng.normal(0, 0.5, n.size)
+recording = 0.3 * np.cos(2 * np.pi * notes["G"] * n / fs + 1.1) + rng.normal(
+    0, 0.5, n.size
+)
 
 def similarity(x, y):
     return (x @ y) / (np.linalg.norm(x) * np.linalg.norm(y))
@@ -209,18 +213,22 @@ $$
 
 We do not prove here that these $N$ vectors are orthonormal (it follows from
 the same telescoping argument as @prp-full-period-average, and is
-Exercise 5); we check it numerically, which for a given $N$ is a proof by
-computation up to rounding.
+Exercise 5); here we only check it numerically, up to rounding errors, for
+$N = 64$.
 
 ```{python}
 N = 64
-nn, kk = np.meshgrid(np.arange(N), np.arange(N))                      # kk: rows, nn: columns
-C = np.where(kk == 0, np.sqrt(1 / N), np.sqrt(2 / N)) * np.cos(np.pi * kk * (2 * nn + 1) / (2 * N))
+# kk: rows, nn: columns
+nn, kk = np.meshgrid(np.arange(N), np.arange(N))
+C = np.where(kk == 0, np.sqrt(1 / N), np.sqrt(2 / N)) * np.cos(
+    np.pi * kk * (2 * nn + 1) / (2 * N)
+)
 # row k of C is the basis vector c_k
 
 assert np.allclose(C @ C.T, np.eye(N))                                # orthonormal
 x = rng.normal(size=N)
-assert np.allclose(C @ x, fft.dct(x, norm="ortho"))                    # SciPy computes the same coefficients
+# SciPy computes the same coefficients
+assert np.allclose(C @ x, fft.dct(x, norm="ortho"))
 print("max |C C^T - I| =", np.abs(C @ C.T - np.eye(N)).max())
 ```
 
@@ -256,7 +264,12 @@ of MP3 and AAC audio, which use close relatives of the DCT.
 #| label: fig-dct-compression
 #| fig-cap: "A smooth signal of 64 samples (grey) and its approximations from the K largest DCT coefficients. Eight numbers out of 64 already give a close fit."
 n = np.arange(N)
-x = 10 + 3 * np.sin(2 * np.pi * n / 64) + 1.5 * np.cos(2 * np.pi * n / 11) + 0.3 * rng.normal(size=N)
+x = (
+    10
+    + 3 * np.sin(2 * np.pi * n / 64)
+    + 1.5 * np.cos(2 * np.pi * n / 11)
+    + 0.3 * rng.normal(size=N)
+)
 alpha = C @ x                                           # coefficients in the DCT basis
 
 fig, axes = plt.subplots(1, 3, figsize=(7, 2.6), sharey=True)
@@ -479,7 +492,9 @@ $k \ne 0$, so this is impossible for a nonzero $x$.
 ### Measuring a delay
 
 A sonar, a radar or a GPS receiver sends a known pattern $s$ and receives an
-attenuated, delayed and noisy copy, $r[n] = a\,s[n - d] + w[n]$. By linearity,
+attenuated, delayed and noisy copy, $r[n] = a\,s[n - d] + w[n]$ with $a > 0$
+(if the sign of $a$ were unknown, one would look for the largest $|r_{rs}[k]|$).
+By linearity,
 $r_{rs}[k] = a\,r_{ss}[k - d] + r_{ws}[k]$. By @prp-autocorrelation the first
 term has its maximum exactly at $k = d$; the noise term is small when the
 pattern has a lot of energy. So the delay is estimated as the lag of the
@@ -524,8 +539,16 @@ choose such patterns on purpose.
 
 ### Finding a period
 
-The autocorrelation of a periodic signal is periodic, so its first strong peak
-after lag 0 reveals the period, even in noise. This is how many pitch
+A periodic signal $x \ne 0$ has infinite energy, so it is not in $\ell^2$ and the
+sum in @def-correlation diverges. For period $P$ one averages over one period
+instead,
+$$
+\bar r_{xx}[k] = \frac1P\sum_{n=0}^{P-1}x[n + k]\,x[n].
+$$
+This **periodic autocorrelation** has period $P$, and by Cauchy–Schwarz it is
+largest at $k = 0$, $\pm P$, $\pm 2P, \dots$ From a finite noisy recording one can
+only compute the finite sum below, but its first strong peak after lag 0 still
+reveals the period. This is how many pitch
 detectors estimate the note being sung.
 
 ```{python}
@@ -538,7 +561,8 @@ x = np.tile(one_period, 20) + rng.normal(0, 0.4, period * 20)
 r_xx = signal.correlate(x, x, mode="full")
 lags = signal.correlation_lags(x.size, x.size, mode="full")
 search = (lags >= 5) & (lags <= 200)
-# the multiples of the period (74, 111, ...) give peaks of almost the same height, so we take the
+# the multiples of the period (74, 111, ...) give peaks of almost the same height, so we
+# take the
 # first peak that reaches 80 % of the highest one
 peaks, _ = signal.find_peaks(r_xx[search], height=0.8 * r_xx[search].max())
 estimated = lags[search][peaks[0]]
@@ -567,7 +591,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 rng = np.random.default_rng(0)
-L, d_true, a, noise_std = 127, 300, 0.2, 0.3
+L, d_true, a, noise_std = 127, 300, 0.4, 0.5
 
 s = rng.choice([-1.0, 1.0], size=L)
 r = rng.normal(0, noise_std, size=1000 + L)
@@ -599,8 +623,8 @@ plt.show()
 - Finite-energy sequences form the Hilbert space $\ell^2(\mathbb{Z})$, where the
   same geometry holds.
 - Cross-correlation is a sliding inner product. Its peak locates a known
-  pattern and measures delays; the autocorrelation peaks at lag 0
-  (@prp-autocorrelation) and, for periodic signals, at multiples of the period.
+  pattern and measures delays; the autocorrelation peaks at
+  lag 0 (@prp-autocorrelation) and, for periodic signals, at multiples of the period.
 
 ## Exercises
 
@@ -638,5 +662,5 @@ See @sec-solution-03 for a worked solution.
 8. **Detecting a chirp.** Replace the $\pm 1$ pattern in the delay experiment
    by a sinusoid of constant frequency, and then by a *chirp*,
    $s[n] = \cos(\pi n^2/(2L))$, $0 \le n < L$. Compare the sharpness of the
-   correlation peaks and explain the difference with
-   @prp-autocorrelation.
+   correlation peaks and explain the difference
+   with @prp-autocorrelation.

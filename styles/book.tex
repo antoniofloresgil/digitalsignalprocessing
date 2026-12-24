@@ -32,13 +32,22 @@
 
 % Long code lines wrap instead of running off the page.
 \DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true,breaknonspaceingroup=true,breaksymbolleft=\tiny\ensuremath{\hookrightarrow}}
-\RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines=true,breakanywhere=true,breaksymbolleft=\tiny\ensuremath{\hookrightarrow}}
+% Cell outputs use `verbatim`. tcolorbox (callouts) loads the verbatim package
+% after this preamble, so the redefinition must wait until the document starts.
+\AtBeginDocument{%
+  \RecustomVerbatimEnvironment{verbatim}{Verbatim}{breaklines=true,breakanywhere=true,breaksymbolleft=\tiny\ensuremath{\hookrightarrow}}%
+}
 
 % Hierarchy and contents.
 \RedeclareSectionCommand[beforeskip=2em,afterskip=1.25em]{chapter}
 \RedeclareSectionCommand[beforeskip=1.4em,afterskip=.65em]{section}
 \RedeclareSectionCommand[beforeskip=1.1em,afterskip=.45em]{subsection}
-% Fixed contents geometry: room for two-digit section numbers such as 10.12.
+% Fixed contents geometry: room for two-digit section numbers such as 10.12
+% and three-digit page numbers.
+\makeatletter
+\renewcommand*{\@pnumwidth}{2.3em}
+\renewcommand*{\@tocrmarg}{3.3em}
+\makeatother
 \RedeclareSectionCommand[tocindent=0pt,tocnumwidth=1.8em]{chapter}
 \RedeclareSectionCommand[tocindent=1.8em,tocnumwidth=3.4em]{section}
 \RedeclareSectionCommand[tocindent=5.2em,tocnumwidth=3.6em]{subsection}

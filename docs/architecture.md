@@ -360,3 +360,19 @@
 - **Chapter 16 stage names.** The stereo decoder and the measurements are
   optional extensions of the main path, but they keep their stage numbers
   (6 and 8) so that the plan table, the headings and the text agree.
+
+## 2026-12-24: second editorial review
+
+Plan and findings in `docs/plan-editorial-2.md`.
+
+- **Added content** that later chapters used without defining: transient and
+  steady state, phase and group delay (ch. 7); stability triangle, all-pass and
+  minimum-phase filters (ch. 8); linear-phase types, Butterworth and the
+  bilinear transform (ch. 9); analytic signal (ch. 11); notation table
+  (appendix B). New citations: Jury (1964), Oppenheim and Schafer (2010).
+- **Cell outputs wrap in the PDF.** `tcolorbox` loads `verbatim` after the
+  preamble, so the `verbatim` redefinition in `styles/book.tex` must be inside
+  `\AtBeginDocument`.
+- **Never start a line of a list item with `@label.` or `@label)`**: Pandoc
+  reads it as an example list and renders a spurious numbered sublist.
+- **Code lines** are kept within 90 columns where the language allows it.

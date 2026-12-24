@@ -12,7 +12,14 @@ import matplotlib.pyplot as plt
 import scipy
 from scipy import signal, stats
 
-print("NumPy", np.__version__, "| SciPy", scipy.__version__, "| Matplotlib", matplotlib.__version__)
+print(
+    "NumPy",
+    np.__version__,
+    "| SciPy",
+    scipy.__version__,
+    "| Matplotlib",
+    matplotlib.__version__,
+)
 ```
 
 ## NumPy: arrays of samples

@@ -272,7 +272,10 @@ for name, x in [("cos(2π·3n/8)", sinusoid(1, 2 * np.pi * 3 / 8, 0)),
         print(f"{name:13s}: fundamental period N = {periods[0]}")
     else:
         best = mismatch.argmin() + 1
-        print(f"{name:13s}: no period up to 1000; best N = {best}, mismatch {mismatch.min():.1e}")
+        print(
+            f"{name:13s}: no period up to 1000; best N = {best}, mismatch "
+            f"{mismatch.min():.1e}"
+        )
 ```
 
 For $\cos(n)$ the best candidate below 1000 is $N = 710$. That is because
@@ -310,6 +313,9 @@ plt.show()
 Signal processing is mostly about operators: rules that take a signal and
 return another one. The elementary ones follow; each is a one-line Python
 function from signals to signals.
+
+(In this chapter $\Delta$ denotes the first difference; in @sec-what-is-dsp it was
+the quantization step. @sec-notation lists the few letters that change meaning.)
 
 ::: {#def-elementary-operators}
 ## Elementary operators
@@ -452,9 +458,12 @@ stem(axes[1], n, total(n), r"total users $(\mathcal{A}x)[n]$", markerfmt=".")
 plt.tight_layout()
 plt.show()
 
-assert np.array_equal(first_difference(total)(n), users(n))                       # Δ(Ax) = x
-assert np.array_equal(np.diff(np.cumsum(daily_users), prepend=0), daily_users)    # same with arrays
-assert np.array_equal(accumulate(delta, -20)(n), step(n))                         # u = A δ
+# Δ(Ax) = x
+assert np.array_equal(first_difference(total)(n), users(n))
+# same with arrays
+assert np.array_equal(np.diff(np.cumsum(daily_users), prepend=0), daily_users)
+# u = A δ
+assert np.array_equal(accumulate(delta, -20)(n), step(n))
 assert np.array_equal(first_difference(step)(n), delta(n))                        # δ = Δu
 ```
 
@@ -518,8 +527,10 @@ stem(axes[2], n, upsample(x, 2)(n), r"$(\mathcal{U}_2 x)[n]$", markerfmt=".")
 plt.tight_layout()
 plt.show()
 
-assert np.allclose(downsample(x, 4)(n), np.cos(0.8 * np.pi * n))      # alias predicted above
-assert np.allclose(downsample(upsample(x, 2), 2)(n), x(n))             # D_L U_L = identity
+# alias predicted above
+assert np.allclose(downsample(x, 4)(n), np.cos(0.8 * np.pi * n))
+# D_L U_L = identity
+assert np.allclose(downsample(upsample(x, 2), 2)(n), x(n))
 ```
 
 Up-sampled signals are full of zeros, which is rarely what we want. Filling
@@ -691,7 +702,10 @@ tend to zero and $E_x = \infty$.
 ```{python}
 for a in [0.5, 0.9, 0.99]:
     n = np.arange(0, 20_000)
-    print(f"a = {a}: sum = {np.sum(exponential(a)(n) ** 2):.6f},   1/(1-a^2) = {1 / (1 - a**2):.6f}")
+    print(
+        f"a = {a}: sum = {np.sum(exponential(a)(n) ** 2):.6f},   1/(1-a^2) = "
+        f"{1 / (1 - a**2):.6f}"
+    )
 ```
 
 Energy is the right measure for signals that die out. For signals that go on
@@ -940,7 +954,9 @@ for m, value in enumerate(pulse):        # add each sample to its place modulo N
 
 n = np.arange(3 * N)
 plt.stem(n, np.tile(one_period, 3), basefmt=" ")
-plt.title(f"L = {L}, N = {N}: period sum {one_period.sum():.0f}, pulse sum {pulse.sum():.0f}")
+plt.title(
+    f"L = {L}, N = {N}: period sum {one_period.sum():.0f}, pulse sum {pulse.sum():.0f}"
+)
 plt.show()
 ```
 :::

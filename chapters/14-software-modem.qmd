@@ -51,14 +51,15 @@ fs = 8000
 h_line = signal.firwin(101, [300, 3400], pass_zero=False, fs=fs)      # telephone band
 
 def fractional_delay(x, d):
-    """Delay x by d samples (any real d) by a linear phase in frequency (@sec-sampling)."""
+    """Delay x by d samples (any real d) with a linear phase (@sec-sampling)."""
     N = len(x)
     X = np.fft.rfft(x, 2 * N)
     w = 2 * np.pi * np.fft.rfftfreq(2 * N)
     return np.fft.irfft(X * np.exp(-1j * w * d), 2 * N)[:N]
 
 def telephone_line(s, delay, noise_var, noise_rng=rng):
-    s = np.r_[np.zeros(200), s, np.zeros(400)]                        # silence around the frame
+    # silence around the frame
+    s = np.r_[np.zeros(200), s, np.zeros(400)]
     s = fractional_delay(s, delay)
     s = np.convolve(s, h_line)[: len(s)]
     return s + noise_rng.normal(0, np.sqrt(noise_var), len(s))
@@ -81,7 +82,8 @@ costs a single bit. The constellations are scaled to average symbol energy
 $E_s = \mathbb{E}[|a|^2] = 1$.
 
 ```{python}
-GRAY_LEVELS = np.array([-3, -1, 3, 1])           # 2 bits -> level: 00 -3, 01 -1, 10 +3, 11 +1
+# 2 bits -> level: 00 -3, 01 -1, 10 +3, 11 +1
+GRAY_LEVELS = np.array([-3, -1, 3, 1])
 
 def qam16_map(bits):
     b = bits.reshape(-1, 4).astype(int)            # uint8 arithmetic would wrap around
@@ -107,7 +109,9 @@ def qpsk_demap(z):
 
 test = rng.integers(0, 2, 4000).astype(np.uint8)
 assert np.array_equal(qam16_demap(qam16_map(test)), test)
-assert np.isclose(np.mean(np.abs(qam16_map(rng.integers(0, 2, 400_000))) ** 2), 1, atol=0.01)
+assert np.isclose(
+    np.mean(np.abs(qam16_map(rng.integers(0, 2, 400_000))) ** 2), 1, atol=0.01
+)
 ```
 
 ### Pulse shaping without intersymbol interference
@@ -157,7 +161,8 @@ K, beta, span = 8, 0.35, 8
 
 def rrc_pulse(beta, K, span):
     """Root-raised-cosine pulse, unit energy, spanning ±span symbols."""
-    t = np.arange(-span * K, span * K + 1) / K                     # time in symbol periods
+    # time in symbol periods
+    t = np.arange(-span * K, span * K + 1) / K
     h = np.empty_like(t)
     for i, ti in enumerate(t):
         if np.isclose(ti, 0):
@@ -166,8 +171,10 @@ def rrc_pulse(beta, K, span):
             h[i] = beta / np.sqrt(2) * ((1 + 2 / np.pi) * np.sin(np.pi / (4 * beta))
                                         + (1 - 2 / np.pi) * np.cos(np.pi / (4 * beta)))
         else:
-            h[i] = (np.sin(np.pi * ti * (1 - beta)) + 4 * beta * ti * np.cos(np.pi * ti * (1 + beta))) \
-                   / (np.pi * ti * (1 - (4 * beta * ti) ** 2))
+            h[i] = (
+                np.sin(np.pi * ti * (1 - beta))
+                + 4 * beta * ti * np.cos(np.pi * ti * (1 + beta))
+            ) / (np.pi * ti * (1 - (4 * beta * ti) ** 2))
     return h / np.linalg.norm(h)
 
 g = rrc_pulse(beta, K, span)
@@ -175,7 +182,8 @@ p = np.convolve(g, g[::-1])
 centre = len(p) // 2
 isi = np.abs(np.r_[p[centre - K::-K], p[centre + K::K]]).max()
 print(f"p at 0: {p[centre]:.4f}; largest |p| at other symbol instants: {isi:.1e}")
-assert np.isclose(p[centre], 1) and isi < 3e-3                     # small residue from truncation
+# small residue from truncation
+assert np.isclose(p[centre], 1) and isi < 3e-3
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 2.8))
 tg = (np.arange(len(g)) - len(g) // 2) / K
@@ -274,15 +282,27 @@ sigma2 = 0.05
 bits = rng.integers(0, 2, 2 * 4000).astype(np.uint8)
 tx_symbols = qpsk_map(bits)
 s = transmit(tx_symbols)
-total_delay = 200 + 50 + 2 * (len(g) // 2)               # silence + line filter + both RRC filters
-line_phase = -wc * (200 + 50)                            # carrier rotation caused by the line delay
-clean = demodulate(telephone_line(s, 0.0, 0.0), phase=line_phase)[total_delay::K][: len(tx_symbols)]
-noisy = demodulate(telephone_line(s, 0.0, sigma2), phase=line_phase)[total_delay::K][: len(tx_symbols)]
+# silence + line filter + both RRC filters
+total_delay = 200 + 50 + 2 * (len(g) // 2)
+# carrier rotation caused by the line delay
+line_phase = -wc * (200 + 50)
+clean = demodulate(telephone_line(s, 0.0, 0.0), phase=line_phase)[total_delay::K][
+    : len(tx_symbols)
+]
+noisy = demodulate(telephone_line(s, 0.0, sigma2), phase=line_phase)[total_delay::K][
+    : len(tx_symbols)
+]
 noise = noisy - clean
-print(f"residual ISI and line distortion: {np.sqrt(np.mean(np.abs(clean - tx_symbols) ** 2)):.3f} rms")
+print(
+    f"residual ISI and line distortion: "
+    f"{np.sqrt(np.mean(np.abs(clean - tx_symbols) ** 2)):.3f} rms"
+)
 assert np.sqrt(np.mean(np.abs(clean - tx_symbols) ** 2)) < 0.05
-print(f"noise variance per component: real {noise.real.var():.4f}, imag {noise.imag.var():.4f} "
-      f"(sigma^2 = {sigma2})")
+print(
+    f"noise variance per component: real {noise.real.var():.4f}, imag "
+    f"{noise.imag.var():.4f} "
+    f"(sigma^2 = {sigma2})"
+)
 assert np.allclose([noise.real.var(), noise.imag.var()], sigma2, rtol=0.08)
 ```
 
@@ -346,8 +366,11 @@ Qf = stats.norm.sf
 
 def measure_ber(mapper, demapper, bits_per_symbol, ebn0_db, n_symbols=40_000):
     bits = rng.integers(0, 2, bits_per_symbol * n_symbols).astype(np.uint8)
-    noise_var = 1 / (2 * bits_per_symbol * 10 ** (ebn0_db / 10))     # sigma^2 = N0/2, N0 = Es/(bits * Eb/N0)
-    y = demodulate(telephone_line(transmit(mapper(bits)), 0.0, noise_var), phase=line_phase)
+    # sigma^2 = N0/2, N0 = Es/(bits * Eb/N0)
+    noise_var = 1 / (2 * bits_per_symbol * 10 ** (ebn0_db / 10))
+    y = demodulate(
+        telephone_line(transmit(mapper(bits)), 0.0, noise_var), phase=line_phase
+    )
     z = y[total_delay::K][:n_symbols]
     return int(np.count_nonzero(demapper(z) != bits)), len(bits)
 
@@ -363,13 +386,19 @@ for e, (errors_q, bits_q), (errors_16, bits_16) in zip(ebn0, counts_qpsk, counts
     print(f"{e:10d}     {errors_q:5d}/{bits_q:<8d}     {errors_16:5d}/{bits_16:<8d}")
 
 fig, ax = plt.subplots()
-ax.semilogy(ebn0, theory_qpsk, label="QPSK theory"); ax.semilogy(ebn0, ber_qpsk, "o", color="C0")
-ax.semilogy(ebn0, theory_16, label="16-QAM approximation"); ax.semilogy(ebn0, ber_16, "s", color="C1")
-ax.set_xlabel("$E_b/N_0$ (dB)"); ax.set_ylabel("bit error rate"); ax.set_ylim(1e-6, 0.5); ax.legend()
+ax.semilogy(ebn0, theory_qpsk, label="QPSK theory")
+ax.semilogy(ebn0, ber_qpsk, "o", color="C0")
+ax.semilogy(ebn0, theory_16, label="16-QAM approximation")
+ax.semilogy(ebn0, ber_16, "s", color="C1")
+ax.set_xlabel("$E_b/N_0$ (dB)")
+ax.set_ylabel("bit error rate")
+ax.set_ylim(1e-6, 0.5)
+ax.legend()
 plt.show()
 
 for e, measured, theory in zip(ebn0, ber_qpsk, theory_qpsk):
-    if theory * 80_000 > 200:                          # enough errors for a meaningful comparison
+    # enough errors for a meaningful comparison
+    if theory * 80_000 > 200:
         assert abs(measured / theory - 1) < 0.25, (e, measured, theory)
 ```
 
@@ -414,12 +443,13 @@ $$
 f_{k+1} = f_k + \beta e_k, \qquad \phi_{k+1} = \phi_k + f_{k+1} + \alpha e_k .
 $$
 This second-order loop is itself a small recursive filter acting on the phase
-errors; its gains $\alpha$, $\beta$ set how fast it reacts and how much noise it lets
+errors; its gains $\alpha$, $\beta$ (not the roll-off $\beta$ of the pulse) set how fast it reacts and how much noise it lets
 through.
 
 ```{python}
 def receive(r, preamble, n_symbols, alpha=0.05, beta_pll=0.002, f_offset=0.0, phase=0.0):
-    """Timing by preamble correlation, carrier by least squares and a PLL. Returns equalised symbols."""
+    """Timing by preamble correlation, carrier by least squares and a PLL. Returns
+    equalised symbols."""
     y = demodulate(r, f_offset, phase)
     P = len(preamble)
     template = np.zeros(P * K, dtype=complex); template[::K] = preamble
@@ -431,7 +461,10 @@ def receive(r, preamble, n_symbols, alpha=0.05, beta_pll=0.002, f_offset=0.0, ph
     slope, intercept = np.polyfit(k, np.unwrap(np.angle(z[:P] * np.conj(preamble))), 1)
 
     levels = np.array([-3, -1, 1, 3]) / np.sqrt(10)
-    decide = lambda v: levels[np.argmin(abs(levels - v.real))] + 1j * levels[np.argmin(abs(levels - v.imag))]
+    decide = (
+        lambda v: levels[np.argmin(abs(levels - v.real))]
+        + 1j * levels[np.argmin(abs(levels - v.imag))]
+    )
     phi, f = intercept, slope
     out = np.empty(n_symbols, dtype=complex)
     for i in range(n_symbols):
@@ -455,14 +488,17 @@ line with a delay of 37.3 samples, a receiver oscillator off by 2 Hz and
 message = "Hello from a software modem! 2026"
 msg_bits = np.unpackbits(np.frombuffer(message.encode("utf-8"), dtype=np.uint8))
 random_bits = rng.integers(0, 2, 4 * 2000).astype(np.uint8)
-payload = np.r_[msg_bits, random_bits]                     # len(msg_bits) is a multiple of 8, hence of 4
+# len(msg_bits) is a multiple of 8, hence of 4
+payload = np.r_[msg_bits, random_bits]
 frame = np.r_[preamble, qam16_map(payload)]
 
 r = telephone_line(transmit(frame), delay=37.3, noise_var=1 / (2 * 10 ** 2.5))
 received, start, raw = receive(r, preamble, len(frame), f_offset=2.0, phase=1.0)
 
 decoded_bits = qam16_demap(received[len(preamble):])
-text = np.packbits(decoded_bits[: len(msg_bits)]).tobytes().decode("utf-8", errors="replace")
+text = (
+    np.packbits(decoded_bits[: len(msg_bits)]).tobytes().decode("utf-8", errors="replace")
+)
 errors = np.sum(decoded_bits != payload)
 print(f"frame found at sample {start}")
 print(f"decoded message: {text!r}")
@@ -496,7 +532,9 @@ for delay, offset, phase in ((11.2, -3.0, -0.8), (26.6, 0.5, 2.1), (54.1, 2.5, -
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 3.4))
 ax1.plot(raw.real, raw.imag, ".", ms=1.5, alpha=0.5)
 ax1.set_title("before carrier recovery", fontsize=10)
-ax2.plot(received[len(preamble):].real, received[len(preamble):].imag, ".", ms=1.5, alpha=0.5)
+ax2.plot(
+    received[len(preamble) :].real, received[len(preamble) :].imag, ".", ms=1.5, alpha=0.5
+)
 ax2.set_title("after carrier recovery", fontsize=10)
 for ax in (ax1, ax2):
     ax.set_aspect("equal"); ax.set_xlim(-1.5, 1.5); ax.set_ylim(-1.5, 1.5)
@@ -528,10 +566,15 @@ rng = np.random.default_rng(0)
 esn0_db, df, alpha, beta = 20, 0.01, 0.05, 0.002          # df in radians per symbol
 levels = np.array([-3, -1, 1, 3]) / np.sqrt(10)
 a = rng.choice(levels, 3000) + 1j * rng.choice(levels, 3000)
-noise = np.sqrt(1 / (2 * 10 ** (esn0_db / 10))) * (rng.normal(size=3000) + 1j * rng.normal(size=3000))
+noise = np.sqrt(1 / (2 * 10 ** (esn0_db / 10))) * (
+    rng.normal(size=3000) + 1j * rng.normal(size=3000)
+)
 z = a * np.exp(1j * (0.7 + df * np.arange(3000))) + noise
 
-decide = lambda v: levels[np.argmin(abs(levels - v.real))] + 1j * levels[np.argmin(abs(levels - v.imag))]
+decide = (
+    lambda v: levels[np.argmin(abs(levels - v.real))]
+    + 1j * levels[np.argmin(abs(levels - v.imag))]
+)
 phi, f, out = 0.7, 0.0, []
 for v in z:
     w = v * np.exp(-1j * phi); out.append(w)
@@ -570,7 +613,8 @@ with mean 0 and variance $\sigma^2$. Then:
 
 ```{python}
 def send_through_link(signal, stages, digital, attenuation=0.5, noise_std=0.1):
-    """Pass a signal through the chain of the repeater-chain model (all samples independently)."""
+    """Pass a signal through the chain of the repeater-chain model (all samples
+    independently)."""
     s = signal.copy()
     for _ in range(stages):
         received = attenuation * s + rng.normal(0, noise_std, size=s.shape)
@@ -651,7 +695,9 @@ predicted_analog = Qf(a / (sigma * np.sqrt(K)))
 predicted_digital = (1 - (1 - 2 * p) ** K) / 2
 
 symbols = rng.choice([-1.0, 1.0], size=1_000_000)
-measured_analog = np.mean(np.sign(send_through_link(symbols, K, digital=False)) != symbols)
+measured_analog = np.mean(
+    np.sign(send_through_link(symbols, K, digital=False)) != symbols
+)
 measured_digital = np.mean(send_through_link(symbols, K, digital=True) != symbols)
 
 print(f"analog : predicted {predicted_analog:.2e}, measured {measured_analog:.2e}")
@@ -677,8 +723,8 @@ it; this is the domain of information theory [@shannon1948]. The frame measureme
 - A channel is characterised by its bandwidth, the power available to the
   transmitter and its noise. The telephone line passes 300–3400 Hz.
 - Bits become complex symbols from a QAM constellation, with Gray coding.
-  Pulses shaped so that $p = g * \bar g$ satisfies the Nyquist criterion
-  (@prp-nyquist-isi) keep the signal band-limited without intersymbol
+  Pulses shaped so that $p = g * \bar g$ satisfies the Nyquist
+  criterion (@prp-nyquist-isi) keep the signal band-limited without intersymbol
   interference; the root-raised-cosine pulse with roll-off $\beta$ needs a
   bandwidth of $(1 + \beta)$ times the symbol rate.
 - Quadrature modulation shifts the complex baseband signal to a carrier; the

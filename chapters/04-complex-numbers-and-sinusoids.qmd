@@ -183,7 +183,8 @@ converge to them for every real $\theta$.
 
 We can watch the series converge, and also check a second, more intuitive
 description: $e^{j\theta}$ is the limit of $(1 + j\theta/N)^N$, that is, of $N$
-small steps, each a tiny rotation by about $\theta/N$.
+small steps, each a tiny rotation by about $\theta/N$. We do not need this
+limit anywhere else, so we only observe it numerically.
 
 ```{python}
 theta = 2.0
@@ -220,8 +221,9 @@ For real $\theta, \phi$ and integer $n$:
 
 ::: {.proof}
 (1) $\cos^2\theta + \sin^2\theta = 1$, and $z = |z|(\cos\theta + j\sin\theta)$.
-(2) Is $e^{z+w} = e^ze^w$; the power follows by induction (and $e^{-j\theta}$ is
-the inverse). (3) $\cos\theta = 1$ and $\sin\theta = 0$ exactly at multiples of
+(2) The product rule is the identity $e^{z+w} = e^ze^w$ with $z = j\theta$ and
+$w = j\phi$. It gives the powers by induction, using
+$(e^{j\theta})^{-1} = e^{-j\theta}$ for negative $n$. (3) $\cos\theta = 1$ and $\sin\theta = 0$ exactly at multiples of
 $2\pi$. (4) Add and subtract $e^{j\theta} = \cos\theta + j\sin\theta$ and
 $e^{-j\theta} = \cos\theta - j\sin\theta$.
 :::
@@ -275,7 +277,13 @@ ax1.plot(circle.real, circle.imag, color="0.85")
 ax1.plot(pos.real, pos.imag, "o", label=r"$e^{j\omega n}$")
 ax1.plot(neg.real, neg.imag, "x", label=r"$e^{-j\omega n}$")
 for k in range(8):
-    ax1.annotate(str(k), (pos[k].real, pos[k].imag), textcoords="offset points", xytext=(4, 4), fontsize=8)
+    ax1.annotate(
+        str(k),
+        (pos[k].real, pos[k].imag),
+        textcoords="offset points",
+        xytext=(4, 4),
+        fontsize=8,
+    )
 ax1.plot((pos + neg).real / 2, np.zeros(8), "s", ms=4, color="C3", label="average")
 ax1.set_aspect("equal"); ax1.legend(fontsize=8, loc="lower left")
 ax2.stem(n, ((pos + neg) / 2).real, basefmt=" ")
@@ -345,7 +353,8 @@ ax.set_xlabel("car speed (km/h)"); ax.set_ylabel("revolutions per second")
 ax.legend()
 plt.show()
 
-stop = (2 * np.pi / spokes) * fps * (diameter / 2) * 3.6           # first speed with a full spoke step
+# first speed with a full spoke step
+stop = (2 * np.pi / spokes) * fps * (diameter / 2) * 3.6
 print(f"the wheel appears to stand still at {stop:.1f} km/h")
 ```
 
@@ -367,15 +376,21 @@ def draw_wheels(axes, steps_deg, frame, spokes=5):
         ax.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.3", lw=2))
         for a in angles:
             ax.plot([0, np.cos(a)], [0, np.sin(a)], color="0.3", lw=2)
-        ax.plot([0, np.cos(angles[0])], [0, np.sin(angles[0])], color="C3", lw=3)   # marked spoke
-        ax.set_xlim(-1.15, 1.15); ax.set_ylim(-1.15, 1.15); ax.set_aspect("equal"); ax.axis("off")
+        # marked spoke
+        ax.plot([0, np.cos(angles[0])], [0, np.sin(angles[0])], color="C3", lw=3)
+        ax.set_xlim(-1.15, 1.15)
+        ax.set_ylim(-1.15, 1.15)
+        ax.set_aspect("equal")
+        ax.axis("off")
 
 class AnimatedGIF:
     """Frames rendered with Matplotlib, shown as an animated GIF in HTML."""
     def __init__(self, steps_deg, titles, n_frames=45, ms=110):
         frames = []
         for frame in range(n_frames):
-            fig, axes = plt.subplots(1, len(steps_deg), figsize=(2.3 * len(steps_deg), 2.6), dpi=72)
+            fig, axes = plt.subplots(
+                1, len(steps_deg), figsize=(2.3 * len(steps_deg), 2.6), dpi=72
+            )
             draw_wheels(np.atleast_1d(axes), steps_deg, frame)
             for ax, title in zip(np.atleast_1d(axes), titles):
                 ax.set_title(title, fontsize=10)
@@ -384,14 +399,25 @@ class AnimatedGIF:
             plt.close(fig)
             frames.append(Image.open(buf).convert("RGB"))
         out = io.BytesIO()
-        frames[0].save(out, format="GIF", save_all=True, append_images=frames[1:], duration=ms, loop=0)
+        frames[0].save(
+            out,
+            format="GIF",
+            save_all=True,
+            append_images=frames[1:],
+            duration=ms,
+            loop=0,
+        )
         self.b64 = base64.b64encode(out.getvalue()).decode()
 
     def _repr_html_(self):
         return f'<img src="data:image/gif;base64,{self.b64}" alt="Three filmed wheels" style="max-width:100%">'
 
 steps = [68, 72, 76]
-titles = ["68°: seems to turn back", "72°: seems to stand still", "76°: seems to creep forward"]
+titles = [
+    "68°: seems to turn back",
+    "72°: seems to stand still",
+    "76°: seems to creep forward",
+]
 ```
 
 ::: {.content-visible when-format="html"}
@@ -446,7 +472,9 @@ class Film:
     def __init__(self):
         frames = []
         for frame in range(n_frames):
-            fig, axes = plt.subplots(1, len(steps_deg), figsize=(2.3 * len(steps_deg), 2.6), dpi=72)
+            fig, axes = plt.subplots(
+                1, len(steps_deg), figsize=(2.3 * len(steps_deg), 2.6), dpi=72
+            )
             for ax, step in zip(np.atleast_1d(axes), steps_deg):
                 angles = np.radians(step * frame) + 2 * np.pi * np.arange(spokes) / spokes
                 ax.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.3", lw=2))
@@ -454,7 +482,9 @@ class Film:
                     ax.plot([0, np.cos(a)], [0, np.sin(a)], color="0.3", lw=2)
                 ax.plot([0, np.cos(angles[0])], [0, np.sin(angles[0])], color="C3", lw=3)
                 ax.set_xlim(-1.15, 1.15); ax.set_ylim(-1.15, 1.15)
-                ax.set_aspect("equal"); ax.axis("off"); ax.set_title(f"{step} deg per frame")
+                ax.set_aspect("equal")
+                ax.axis("off")
+                ax.set_title(f"{step} deg per frame")
             buf = io.BytesIO(); fig.savefig(buf, format="png"); plt.close(fig)
             frames.append(Image.open(buf).convert("RGB"))
         out = io.BytesIO()
@@ -559,7 +589,12 @@ for ax, k in zip(axes, [1, 3, 8]):
     terms = np.exp(1j * 2 * np.pi * k * np.arange(N) / N)
     ax.plot(circle.real, circle.imag, color="0.85")
     for t in terms:
-        ax.annotate("", xy=(t.real, t.imag), xytext=(0, 0), arrowprops=dict(arrowstyle="->", lw=0.8))
+        ax.annotate(
+            "",
+            xy=(t.real, t.imag),
+            xytext=(0, 0),
+            arrowprops=dict(arrowstyle="->", lw=0.8),
+        )
     ax.set_title(f"k = {k}: sum = {terms.sum().real:.0f}", fontsize=10)
     ax.set_xlim(-1.2, 1.2); ax.set_ylim(-1.2, 1.2); ax.set_aspect("equal"); ax.axis("off")
 plt.tight_layout()
@@ -609,7 +644,9 @@ fs = 8000
 n = np.arange(400)
 notes = {"C": 261.63, "D": 293.66, "E": 329.63, "F": 349.23,
          "G": 392.00, "A": 440.00, "B": 493.88}
-recording = 0.3 * np.cos(2 * np.pi * notes["G"] * n / fs + 1.1) + rng.normal(0, 0.5, n.size)
+recording = 0.3 * np.cos(2 * np.pi * notes["G"] * n / fs + 1.1) + rng.normal(
+    0, 0.5, n.size
+)
 
 def complex_similarity(x, f):
     e = np.exp(1j * 2 * np.pi * f * n / fs)

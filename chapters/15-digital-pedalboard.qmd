@@ -65,7 +65,8 @@ def midi_to_hz(m):
     return 440.0 * 2.0 ** ((np.asarray(m, dtype=float) - 69) / 12)
 
 def cents(f, f_ref):
-    """Distance between two frequencies in cents (hundredths of an equal-tempered semitone)."""
+    """Distance between two frequencies in cents (hundredths of an equal-tempered
+    semitone)."""
     return 1200 * np.log2(f / f_ref)
 
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -83,14 +84,22 @@ def wav_base64(x, rate):
     return base64.b64encode(buf.getvalue()).decode()
 
 class Clips:
-    """Labelled audio players, shown in the HTML edition (the same trick as the GIF animations)."""
+    """Labelled audio players, shown in the HTML edition (the same trick as the GIF
+    animations)."""
     def __init__(self, clips, rate=fs, download=None):
         parts = []
         for label, x in clips.items():
             data = f"data:audio/wav;base64,{wav_base64(x, rate)}"
-            link = f' <a download="{download}" href="{data}">save as {download}</a>' if download else ""
-            parts.append(f'<div style="margin:0.4em 0"><div style="font-size:0.9em">{label}{link}</div>'
-                         f'<audio controls preload="none" src="{data}"></audio></div>')
+            link = (
+                f' <a download="{download}" href="{data}">save as {download}</a>'
+                if download
+                else ""
+            )
+            parts.append(
+                f'<div style="margin:0.4em 0"><div '
+                f'style="font-size:0.9em">{label}{link}</div>'
+                f'<audio controls preload="none" src="{data}"></audio></div>'
+            )
         self.html = "".join(parts)
 
     def _repr_html_(self):
@@ -109,13 +118,16 @@ so that the periodic part of the note dominates the pitch estimate.
 from scipy.io import wavfile
 
 def autocorr_f0(x, fmin=60.0, fmax=1000.0, rate=fs):
-    """Coarse pitch estimate (Hz): first peak of the autocorrelation, refined by a parabola."""
+    """Coarse pitch estimate (Hz): first peak of the autocorrelation, refined by a
+    parabola."""
     N = len(x)
-    r = np.fft.irfft(np.abs(np.fft.rfft(x, 2 * N)) ** 2)[:N]          # linear autocorrelation by FFT
+    # linear autocorrelation by FFT
+    r = np.fft.irfft(np.abs(np.fft.rfft(x, 2 * N)) ** 2)[:N]
     r = r / r[0]
     k = np.arange(int(rate / fmax), int(rate / fmin))
     peaks = k[(r[k] > r[k - 1]) & (r[k] >= r[k + 1])]
-    m = peaks[r[peaks] > 0.9 * r[peaks].max()][0]                    # first of the high peaks
+    # first of the high peaks
+    m = peaks[r[peaks] > 0.9 * r[peaks].max()][0]
     y0, y1, y2 = r[m - 1], r[m], r[m + 1]
     return rate / (m + 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2))
 
@@ -290,22 +302,26 @@ the highest note of the table below rings for less than the requested 2 s.
 
 ```{python}
 def string_filter(f0, t60=2.0):
-    """Coefficients (b, den) of H(z) in powers of z^-1, and D, for a string of pitch f0 (Hz)."""
+    """Coefficients (b, den) of H(z) in powers of z^-1, and D, for a string of pitch f0
+    (Hz)."""
     total = fs / f0                                   # round trip in samples
-    D = int(np.floor(total - 1.0))                    # integer part: leaves delta in [0.5, 1.5)
+    # integer part: leaves delta in [0.5, 1.5)
+    D = int(np.floor(total - 1.0))
     delta = total - 0.5 - D                           # delay left for the all-pass filter
     w0 = 2 * np.pi * f0 / fs
     a = np.sin((1 - delta) * w0 / 2) / np.sin((1 + delta) * w0 / 2)   # @prp-allpass-delay
-    g = 10 ** (-3 / (t60 * f0)) / np.cos(np.pi * f0 / fs)             # T60 of the fundamental
-    g = min(g, 0.9995)                                # a high note cannot ring for t60: see the text
+    # T60 of the fundamental
+    g = 10 ** (-3 / (t60 * f0)) / np.cos(np.pi * f0 / fs)
+    # a high note cannot ring for t60: see the text
+    g = min(g, 0.9995)
     den = np.zeros(D + 3)
     den[0], den[1] = 2.0, 2 * a                       # 2(1 + a z^-1)
     den[D:D + 3] -= g * np.convolve([1, 1], [a, 1])   # - g z^-D (1 + z^-1)(a + z^-1)
     return np.array([2.0, 2 * a]), den, D, g
 
 def pluck(f0, dur=1.5, t60=2.0, beta=0.15, rng=rng):
-    """One plucked note, normalised to peak 1: the string driven by a triangular pluck, whose apex
-    is at the fraction beta of the line, plus a little noise for the attack."""
+    """One plucked note, normalised to peak 1: the string driven by a triangular pluck,
+    whose apex is at the fraction beta of the line, plus a little noise for the attack."""
     b, den, D, g = string_filter(f0, t60)
     n = D + 2
     apex = max(int(beta * n), 1)
@@ -316,7 +332,10 @@ def pluck(f0, dur=1.5, t60=2.0, beta=0.15, rng=rng):
     y = signal.lfilter(b, den, x)
     return y / np.max(np.abs(y))
 
-print(f"{'note':>6} {'f0 [Hz]':>8} {'D':>4} {'g':>7} {'poles inside':>13} {'tuning with all-pass':>22} {'integer delay only':>20}")
+print(
+    f"{'note':>6} {'f0 [Hz]':>8} {'D':>4} {'g':>7} {'poles inside':>13} "
+    f"{'tuning with all-pass':>22} {'integer delay only':>20}"
+)
 for m in (45, 57, 64, 69, 81):                        # A2, A3, E4, A4, A5
     f0 = midi_to_hz(m)
     b, den, D, g = string_filter(f0)
@@ -325,7 +344,10 @@ for m in (45, 57, 64, 69, 81):                        # A2, A3, E4, A4, A5
     err_allpass = cents(np.angle(near) * fs / (2 * np.pi), f0)
     f_int = fs / (round(fs / f0 - 0.5) + 0.5)         # pitch with the best integer delay
     err_int = cents(f_int, f0)
-    print(f"{note_name(m):>6} {f0:8.2f} {D:4d} {g:7.5f} {np.abs(poles).max():13.5f} {err_allpass:19.4f} ct {err_int:17.2f} ct")
+    print(
+        f"{note_name(m):>6} {f0:8.2f} {D:4d} {g:7.5f} {np.abs(poles).max():13.5f} "
+        f"{err_allpass:19.4f} ct {err_int:17.2f} ct"
+    )
     assert np.abs(poles).max() < 1                    # @prp-string (a)
     assert abs(err_allpass) < 0.01                    # tuned to a hundredth of a cent
 ```
@@ -362,13 +384,14 @@ tune, each plucked every 0.3 s, and end with a C major chord whose three strings
 are struck a few milliseconds apart, like a strum.
 
 ```{python}
-SCORE = [(64, 0), (64, 1), (65, 2), (67, 3), (67, 4), (65, 5), (64, 6), (62, 7), (60, 8)]  # (MIDI note, beat)
+# (MIDI note, beat)
+SCORE = [(64, 0), (64, 1), (65, 2), (67, 3), (67, 4), (65, 5), (64, 6), (62, 7), (60, 8)]
 BEAT = int(0.30 * fs)                                 # a note every 0.3 s
 
 def melody(rng, t60=1.2):
-    """The nine notes of SCORE, one pluck per beat, with a slightly different loudness each.
-    The strings ring for about 1.2 s: long enough to sound like a guitar, short enough for the
-    tail of a note not to disturb the tuner when the next one is analysed."""
+    """The nine notes of SCORE, one pluck per beat, with a slightly different loudness
+    each. The strings ring for about 1.2 s: long enough to sound like a guitar, short
+    enough for the tail of a note not to disturb the tuner when the next one is analysed."""
     out = np.zeros(len(SCORE) * BEAT + int(2.0 * fs))
     for m, beat in SCORE:
         note = pluck(midi_to_hz(m), dur=1.8, t60=t60, rng=rng)
@@ -386,7 +409,9 @@ def strum(rng, notes=(48, 52, 55), gap=0.035, t60=2.5):
 dry = melody(rng)
 chord = strum(rng)
 print(f"melody: {len(dry) / fs:.1f} s, chord: {len(chord) / fs:.1f} s")
-assert np.max(np.abs(dry)) == 1.0 and np.all(np.isfinite(dry)) and np.all(np.isfinite(chord))
+assert (
+    np.max(np.abs(dry)) == 1.0 and np.all(np.isfinite(dry)) and np.all(np.isfinite(chord))
+)
 ```
 
 ::: {.content-visible when-format="html"}
@@ -424,19 +449,30 @@ X = np.abs(np.fft.rfft(note * np.hanning(len(note)), N_fft))
 freqs = np.fft.rfftfreq(N_fft, 1 / fs)
 w_h, H = signal.freqz(b, den, worN=2 * np.pi * freqs / fs)
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3.2), gridspec_kw={"width_ratios": [1, 1.3]})
+fig, (ax1, ax2) = plt.subplots(
+    1, 2, figsize=(7.4, 3.2), gridspec_kw={"width_ratios": [1, 1.3]}
+)
 ax1.plot(t[:int(0.04 * fs)] * 1e3, note[:int(0.04 * fs)], lw=1)
 ax1.set(xlabel="time [ms]", title="waveform")
 ax2.plot(freqs / 1e3, 20 * np.log10(X / X.max() + 1e-9), lw=0.8, label="measured")
-ax2.plot(freqs / 1e3, 20 * np.log10(np.abs(H) / np.abs(H).max()) - 25, "--", lw=0.8, label="$|H|$, shifted")
+ax2.plot(
+    freqs / 1e3,
+    20 * np.log10(np.abs(H) / np.abs(H).max()) - 25,
+    "--",
+    lw=0.8,
+    label="$|H|$, shifted",
+)
 for k in range(1, 55):
     ax2.axvline(k * f0 / 1e3, color="0.6", lw=0.3)
-ax2.set(xlim=(0, 6), ylim=(-100, 5), xlabel="frequency [kHz]", ylabel="dB", title="spectrum")
+ax2.set(
+    xlim=(0, 6), ylim=(-100, 5), xlabel="frequency [kHz]", ylabel="dB", title="spectrum"
+)
 ax2.legend(fontsize=8, loc="upper right")
 plt.tight_layout()
 plt.show()
 
-for k in range(1, 9):                                 # the lines sit at the harmonics, to a few cents
+# the lines sit at the harmonics, to a few cents
+for k in range(1, 9):
     window = (freqs > k * f0 * 0.98) & (freqs < k * f0 * 1.02)
     peak = freqs[window][np.argmax(X[window])]
     assert abs(cents(peak, k * f0)) < 3, (k, cents(peak, k * f0))
@@ -457,15 +493,26 @@ with $N = 256$ and $N = 2048$.
 #| fig-cap: "Spectrogram of the melody with a short window (left, 256 samples = 10.7 ms) and a long one (right, 2048 samples = 85 ms). The short window locates each pluck in time but smears the harmonics; the long window separates the harmonics but smears the attacks."
 fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.2), sharey=True)
 for ax, nper in zip(axes, (256, 2048)):
-    f_s, t_s, Sxx = signal.spectrogram(dry, fs, window="hann", nperseg=nper, noverlap=nper * 7 // 8)
-    ax.pcolormesh(t_s, f_s / 1e3, 10 * np.log10(Sxx + 1e-12), vmin=-110, vmax=-30, shading="auto", rasterized=True)
+    f_s, t_s, Sxx = signal.spectrogram(
+        dry, fs, window="hann", nperseg=nper, noverlap=nper * 7 // 8
+    )
+    ax.pcolormesh(
+        t_s,
+        f_s / 1e3,
+        10 * np.log10(Sxx + 1e-12),
+        vmin=-110,
+        vmax=-30,
+        shading="auto",
+        rasterized=True,
+    )
     ax.set(ylim=(0, 5), xlabel="time [s]", title=f"{nper} samples")
 axes[0].set_ylabel("frequency [kHz]")
 plt.tight_layout()
 plt.show()
 
 def half_power_width(nper, pad=64):
-    """-3 dB width, in Hz, of the spectral line of a pure tone seen through a Hann window."""
+    """-3 dB width, in Hz, of the spectral line of a pure tone seen through a Hann
+    window."""
     n = np.arange(nper)
     tone = np.cos(2 * np.pi * (fs / 8) * n / fs)                       # a tone at fs/8
     S = np.abs(np.fft.rfft(tone * np.hanning(nper), nper * pad))
@@ -474,7 +521,10 @@ def half_power_width(nper, pad=64):
 
 for nper in (256, 2048):
     w = half_power_width(nper)
-    print(f"N = {nper:4d}: -3 dB width {w:6.1f} Hz   (1.44 Fs/N = {1.44 * fs / nper:6.1f} Hz)")
+    print(
+        f"N = {nper:4d}: -3 dB width {w:6.1f} Hz   (1.44 Fs/N = {1.44 * fs / nper:6.1f} "
+        f"Hz)"
+    )
     assert abs(w / (1.44 * fs / nper) - 1) < 0.03
 ```
 
@@ -573,17 +623,23 @@ for phase in (0, np.pi / 2):
     derivative = -n_short * np.sin(omega_short * n_short + phase)
     residual = derivative - C @ np.linalg.lstsq(C, derivative, rcond=None)[0]
     exact = 1 / np.dot(residual, residual)
-    print(f"phase {phase:.3f} rad: exact variance bound {exact:.5f}, approximate {24 / (8 * 63):.5f}")
+    print(
+        f"phase {phase:.3f} rad: exact variance bound {exact:.5f}, approximate "
+        f"{24 / (8 * 63):.5f}"
+    )
 ```
 
 ```{python}
 def refine(x, f, width_cents=25.0, window=True):
-    """Maximise the (windowed) periodogram of x around f, within +-width_cents. Returns Hz."""
+    """Maximise the (windowed) periodogram of x around f, within +-width_cents. Returns
+    Hz."""
     n = np.arange(len(x))
     w = np.hanning(len(x)) if window else np.ones(len(x))
     cost = lambda ff: -np.abs(np.sum(w * x * np.exp(-2j * np.pi * ff * n / fs)))
     lo, hi = f * 2 ** (-width_cents / 1200), f * 2 ** (width_cents / 1200)
-    return optimize.minimize_scalar(cost, bounds=(lo, hi), method="bounded", options={"xatol": 1e-7}).x
+    return optimize.minimize_scalar(
+        cost, bounds=(lo, hi), method="bounded", options={"xatol": 1e-7}
+    ).x
 
 def tune(x, n_harmonics=8):
     """The tuner (Hz): coarse autocorrelation estimate, then periodogram refinement on the
@@ -599,7 +655,8 @@ f_fine = tune(frame)
 print(f"after refinement: {f_fine:.4f} Hz, {cents(f_fine, 220.0):+.3f} cents")
 assert abs(cents(f_fine, 220.0)) < 1.0
 
-# Monte Carlo: a pure tone in white noise, rectangular window, against the Cramér-Rao bound.
+# Monte Carlo: a pure tone in white noise, rectangular window, against the Cramér-Rao
+# bound.
 N, f_true, A, trials = 4096, 1000.3, 1.0, 200
 n = np.arange(N)
 for snr_db in (-10, -5, 0, 10, 20):
@@ -607,8 +664,11 @@ for snr_db in (-10, -5, 0, 10, 20):
     sigma = A / np.sqrt(2 * eta)
     errors = []
     for _ in range(trials):
-        x = A * np.cos(2 * np.pi * f_true * n / fs + rng.uniform(0, 2 * np.pi)) + rng.normal(0, sigma, N)
-        k = np.argmax(np.abs(np.fft.rfft(x, 4 * N)))      # coarse: peak of the zero-padded DFT
+        x = A * np.cos(
+            2 * np.pi * f_true * n / fs + rng.uniform(0, 2 * np.pi)
+        ) + rng.normal(0, sigma, N)
+        # coarse: peak of the zero-padded DFT
+        k = np.argmax(np.abs(np.fft.rfft(x, 4 * N)))
         errors.append(refine(x, k * fs / (4 * N), width_cents=3.0, window=False) - f_true)
     bound = np.sqrt(12 / (eta * N * (N ** 2 - 1))) * fs / (2 * np.pi)       # in Hz
     bias, spread = np.mean(errors), np.std(errors, ddof=1)
@@ -635,14 +695,17 @@ that follow, skipping the first 30 ms, where the pluck is still settling.
 
 ```{python}
 def detect_onsets(x, fc=1500.0, frame_ms=10.0, rise_db=6.0, floor_db=30.0, refractory_ms=100.0):
-    """Sample indices of the note attacks. The energy of 10 ms frames of the signal above `fc` is
-    measured in dB, and a frame is an onset if that energy has risen by more than `rise_db` over
-    the last 50 ms, to a level less than `floor_db` below the loudest frame, and the previous
-    onset is more than `refractory_ms` earlier."""
+    """Sample indices of the note attacks. The energy of 10 ms frames of the signal above
+    `fc` is measured in dB, and a frame is an onset if that energy has risen by more than
+    `rise_db` over the last 50 ms, to a level less than `floor_db` below the loudest
+    frame, and the previous onset is more than `refractory_ms` earlier."""
     high = signal.sosfilt(signal.butter(4, fc, "highpass", fs=fs, output="sos"), x)
     L = int(frame_ms * 1e-3 * fs)
-    e = 10 * np.log10(np.sum(high[:len(high) // L * L].reshape(-1, L) ** 2, axis=1) + 1e-12)
-    padded = np.r_[np.full(5, -120.0), e]                           # silence before the signal
+    e = 10 * np.log10(
+        np.sum(high[: len(high) // L * L].reshape(-1, L) ** 2, axis=1) + 1e-12
+    )
+    # silence before the signal
+    padded = np.r_[np.full(5, -120.0), e]
     rising = (padded[5:] - padded[:-5] > rise_db) & (e > e.max() - floor_db)
     onsets = []
     for i in np.flatnonzero(rising):
@@ -651,7 +714,8 @@ def detect_onsets(x, fc=1500.0, frame_ms=10.0, rise_db=6.0, floor_db=30.0, refra
     return np.array(onsets) * L
 
 def read_notes(x, onsets=None, skip=0.03, length=4096):
-    """Run the tuner after every onset: a list of (onset in s, f in Hz, MIDI note, cents off)."""
+    """Run the tuner after every onset: a list of (onset in s, f in Hz, MIDI note,
+    cents off)."""
     out = []
     for s in (detect_onsets(x) if onsets is None else onsets):
         start = s + int(skip * fs)
@@ -678,7 +742,9 @@ for detune in (-30, -10, 0, 7, 25):                   # cents
     f_target = 220.0 * 2 ** (detune / 1200)
     x_det = pluck(f_target, dur=1.0, rng=rng)
     f_read = tune(x_det[2000:2000 + 4096])
-    print(f"detuned by {detune:+3d} ct -> the tuner reads {cents(f_read, 220.0):+7.3f} ct")
+    print(
+        f"detuned by {detune:+3d} ct -> the tuner reads {cents(f_read, 220.0):+7.3f} ct"
+    )
     assert abs(cents(f_read, 220.0) - detune) < 0.5
 ```
 
@@ -711,7 +777,7 @@ is, a gain of exactly $G$ dB at the centre.
 Stability: the denominator $d_0 + d_1z^{-1} + d_2z^{-2}$ has $d_0 = 1 + \alpha/A$,
 $d_1 = -2\cos\omega_c$, $d_2 = 1 - \alpha/A$. A second-order polynomial has its
 roots inside the unit circle if and only if $|d_2/d_0| < 1$ and
-$|d_1| < d_0 + d_2$ (the Jury conditions of @sec-z-transform). Here
+$|d_1| < d_0 + d_2$ (@prp-stability-triangle). Here
 $|d_2/d_0| = |1 - \alpha/A|/(1 + \alpha/A) < 1$ and $d_0 + d_2 = 2 > 2|\cos\omega_c| = |d_1|$.
 
 At $z = 1$ both polynomials equal $2 - 2\cos\omega_c$, and at $z = -1$ both equal
@@ -756,13 +822,17 @@ the frequency response, bin by bin. And, closing the loop, the tuner must still
 read the same pitch.
 
 ```{python}
-b_eq, a_eq = peaking_eq(1980.0, 9.0, 2.0)             # a boost around the 9th harmonic of 220 Hz
+# a boost around the 9th harmonic of 220 Hz
+b_eq, a_eq = peaking_eq(1980.0, 9.0, 2.0)
 note_pad = np.r_[note, np.zeros(fs)]                   # one second of zeros for the tail
 eq_out = signal.lfilter(b_eq, a_eq, note_pad)
 X, Y = np.fft.rfft(note_pad), np.fft.rfft(eq_out)
 H_bins = signal.freqz(b_eq, a_eq, worN=2 * np.pi * np.arange(len(X)) / len(note_pad))[1]
 strong = np.abs(X) > 1e-3 * np.abs(X).max()
-err = np.max(np.abs(np.abs(Y[strong]) - np.abs(H_bins[strong]) * np.abs(X[strong])) / np.abs(X[strong]))
+err = np.max(
+    np.abs(np.abs(Y[strong]) - np.abs(H_bins[strong]) * np.abs(X[strong]))
+    / np.abs(X[strong])
+)
 print(f"max |Y| - |H||X| over the strong bins: {err:.2e}")
 assert err < 1e-6
 f_eq = tune(eq_out[2000:2000 + 4096])
@@ -810,13 +880,15 @@ number of DFT bins, which lets us tell harmonics from aliases by position.
 ```{python}
 #| label: fig-pedal-alias
 #| fig-cap: "Spectrum of a 1465 Hz sine through $\\tanh(8v)$. Left: computed at 24 kHz. The odd harmonics (dots on the grid of $f_0$) are accompanied by many other lines: aliases. Right: the same curve computed at four times the rate and decimated. The harmonics are the same; the aliases are far lower."
-Ng, m_bin = 1 << 14, 1000                              # f0 = fs * 1000 / 16384: whole number of periods
+# f0 = fs * 1000 / 16384: whole number of periods
+Ng, m_bin = 1 << 14, 1000
 f0_tone = fs * m_bin / Ng
 tone = np.sin(2 * np.pi * f0_tone * np.arange(Ng) / fs)
 shaper = lambda v: np.tanh(8 * v)
 
 def alias_fraction_db(y):
-    """Power outside the lines of the true harmonics k * f0 (k * f0 < Fs/2), relative to the total, in dB."""
+    """Power outside the lines of the true harmonics k * f0 (k * f0 < Fs/2), relative
+    to the total, in dB."""
     P = np.abs(np.fft.rfft(y)) ** 2
     keep = np.ones(len(P), bool)
     keep[:2] = False
@@ -825,19 +897,31 @@ def alias_fraction_db(y):
     return 10 * np.log10(P[keep].sum() / P.sum())
 
 y_plain = shaper(tone)
-y_over = signal.resample_poly(shaper(signal.resample_poly(tone, 4, 1)), 1, 4)   # 4x rate, then back
+# 4x rate, then back
+y_over = signal.resample_poly(shaper(signal.resample_poly(tone, 4, 1)), 1, 4)
 db_plain, db_over = alias_fraction_db(y_plain), alias_fraction_db(y_over)
-print(f"aliases: {db_plain:.1f} dB without oversampling, {db_over:.1f} dB with x4 ({db_plain - db_over:.1f} dB better)")
+print(
+    f"aliases: {db_plain:.1f} dB without oversampling, {db_over:.1f} dB with x4 "
+    f"({db_plain - db_over:.1f} dB better)"
+)
 assert db_plain - db_over > 15
 
-P_even = np.abs(np.fft.rfft(y_plain))[2 * m_bin:Ng // 2:2 * m_bin]      # even harmonics inside the band
-assert np.all(P_even < 1e-9 * np.abs(np.fft.rfft(y_plain)).max())       # @prp-odd-harmonics
+# even harmonics inside the band
+P_even = np.abs(np.fft.rfft(y_plain))[2 * m_bin:Ng // 2:2 * m_bin]
+# @prp-odd-harmonics
+assert np.all(P_even < 1e-9 * np.abs(np.fft.rfft(y_plain)).max())
 
 fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.0), sharey=True)
 for ax, y, title in zip(axes, (y_plain, y_over), ("direct", "4x oversampled")):
     S = 20 * np.log10(np.abs(np.fft.rfft(y)) / Ng + 1e-12)
     ax.plot(np.fft.rfftfreq(Ng, 1 / fs) / 1e3, S, lw=0.5)
-    ax.plot(np.arange(1, 9, 2) * f0_tone / 1e3, S[np.arange(1, 9, 2) * m_bin], "o", ms=3, color="C3")
+    ax.plot(
+        np.arange(1, 9, 2) * f0_tone / 1e3,
+        S[np.arange(1, 9, 2) * m_bin],
+        "o",
+        ms=3,
+        color="C3",
+    )
     ax.set(title=title, xlabel="frequency [kHz]", ylim=(-130, 0))
 axes[0].set_ylabel("dB")
 plt.tight_layout()
@@ -861,9 +945,13 @@ def distortion(x, gain=8.0, oversample=4):
 
 dist_plain = distortion(dry, oversample=1)
 dist_over = distortion(dry, oversample=4)
-print(f"peak without oversampling {np.max(np.abs(dist_plain)):.3f}, with oversampling {np.max(np.abs(dist_over)):.3f}")
+print(
+    f"peak without oversampling {np.max(np.abs(dist_plain)):.3f}, with oversampling "
+    f"{np.max(np.abs(dist_over)):.3f}"
+)
 assert np.max(np.abs(dist_plain)) <= 1.0                 # tanh never leaves [-1, 1] ...
-assert 1.0 < np.max(np.abs(dist_over)) < 2.0             # ... but the decimation filter rings at the corners
+# ... but the decimation filter rings at the corners
+assert 1.0 < np.max(np.abs(dist_over)) < 2.0
 ```
 
 Notice the last line. The curve $\tanh$ never leaves $[-1, 1]$, but after the
@@ -930,11 +1018,13 @@ COMB_DELAYS = [1103, 1171, 1259, 1327]                 # samples; unrelated leng
 ALLPASS = [(347, 0.7), (113, 0.7)]                     # (delay in samples, g)
 
 def reverb_ir(t60, n):
-    """Impulse response of four parallel feedback combs followed by two Schroeder all-pass filters."""
+    """Impulse response of four parallel feedback combs followed by two Schroeder all-pass
+    filters."""
     impulse = np.zeros(n); impulse[0] = 1.0
     wet = np.zeros(n)
     for M in COMB_DELAYS:
-        den = np.zeros(M + 1); den[0] = 1.0; den[M] = -10 ** (-3 * M / (fs * t60))   # @prp-comb (a)
+        # @prp-comb (a)
+        den = np.zeros(M + 1); den[0] = 1.0; den[M] = -10 ** (-3 * M / (fs * t60))
         wet += signal.lfilter([1.0], den, impulse)
     for M, g_ap in ALLPASS:
         num = np.zeros(M + 1); num[0] = -g_ap; num[M] = 1.0
@@ -943,7 +1033,8 @@ def reverb_ir(t60, n):
     return wet / len(COMB_DELAYS)
 
 def measured_t60(h):
-    """Decay time from Schroeder's backward integration: slope fitted between -5 and -35 dB."""
+    """Decay time from Schroeder's backward integration: slope fitted between -5 and
+    -35 dB."""
     edc = np.cumsum(h[::-1] ** 2)[::-1]
     edc_db = 10 * np.log10(edc / edc[0])
     t_ = np.arange(len(h)) / fs
@@ -1016,7 +1107,8 @@ equal-tempered $2^{7/12}$), an octave down is $1/2$.
 
 ```{python}
 def wsola(x, stretch, N=1024, tol=256):
-    """Time-stretch x by the factor `stretch` (> 1 is longer) without changing its pitch."""
+    """Time-stretch x by the factor `stretch` (> 1 is longer) without changing its
+    pitch."""
     Hs = N // 4                                        # synthesis hop
     Ha = Hs / stretch                                  # analysis hop
     w = np.hanning(N)
@@ -1028,9 +1120,12 @@ def wsola(x, stretch, N=1024, tol=256):
         if m == 0:
             start = nominal
         else:
-            target = x[prev + Hs:prev + Hs + N]        # what would naturally follow the last frame
+            # what would naturally follow the last frame
+            target = x[prev + Hs:prev + Hs + N]
             lo, hi = max(nominal - tol, 0), min(nominal + tol, len(x) - N)
-            start = lo + int(np.argmax(signal.correlate(x[lo:hi + N], target, mode="valid")))
+            start = lo + int(
+                np.argmax(signal.correlate(x[lo : hi + N], target, mode="valid"))
+            )
         out[m * Hs:m * Hs + N] += x[start:start + N] * w
         norm[m * Hs:m * Hs + N] += w
         prev = start
@@ -1038,21 +1133,33 @@ def wsola(x, stretch, N=1024, tol=256):
     return out / norm
 
 def pitch_shift(x, up, down, tol=256):
-    """Multiply every frequency by up/down, keeping the duration: resample, then stretch back."""
-    resampled = signal.resample_poly(x, down, up)      # shorter by up/down: pitch up by up/down
+    """Multiply every frequency by up/down, keeping the duration: resample, then
+    stretch back."""
+    # shorter by up/down: pitch up by up/down
+    resampled = signal.resample_poly(x, down, up)
     return wsola(resampled, up / down, tol=max(tol, 1))
 
 def periodicity(x, f0, frame=2048):
-    """Mean over the frames of the best correlation between the frame and itself one period later."""
+    """Mean over the frames of the best correlation between the frame and itself one
+    period later."""
     P = int(round(fs / f0))
     scores = []
     for s in range(1000, len(x) - frame - P - 8, frame):
         seg = x[s:s + frame + P + 8]
-        scores.append(max(np.corrcoef(seg[:frame], seg[P + d + 4:P + d + 4 + frame])[0, 1] for d in range(-2, 3)))
+        scores.append(
+            max(
+                np.corrcoef(seg[:frame], seg[P + d + 4 : P + d + 4 + frame])[0, 1]
+                for d in range(-2, 3)
+            )
+        )
     return np.mean(scores)
 
-print(f"{'f0 [Hz]':>8} {'shift':>6} {'tuner ratio':>12} {'error [ct]':>11} {'periodicity WSOLA':>18} {'plain OLA':>10}")
-cases = [(m, 3, 2) for m in (45, 57, 64)] + [(m, 1, 2) for m in (57, 64, 69)]      # fifths up, octaves down
+print(
+    f"{'f0 [Hz]':>8} {'shift':>6} {'tuner ratio':>12} {'error [ct]':>11} "
+    f"{'periodicity WSOLA':>18} {'plain OLA':>10}"
+)
+# fifths up, octaves down
+cases = [(m, 3, 2) for m in (45, 57, 64)] + [(m, 1, 2) for m in (57, 64, 69)]
 p_wsola, p_ola = [], []
 for m, up, down in cases:
     f0_in = midi_to_hz(m)
@@ -1060,12 +1167,18 @@ for m, up, down in cases:
     shifted = pitch_shift(x_in, up, down)
     plain = pitch_shift(x_in, up, down, tol=1)         # no search: ordinary overlap-add
     ratio = tune(shifted[2000:2000 + 4096]) / f0_in
-    p_w, p_o = periodicity(shifted, f0_in * up / down), periodicity(plain, f0_in * up / down)
+    p_w, p_o = periodicity(shifted, f0_in * up / down), periodicity(
+        plain, f0_in * up / down
+    )
     p_wsola.append(p_w); p_ola.append(p_o)
-    print(f"{f0_in:8.2f} {up}/{down:<4} {ratio:12.5f} {cents(ratio, up / down):11.2f} {p_w:18.3f} {p_o:10.3f}")
+    print(
+        f"{f0_in:8.2f} {up}/{down:<4} {ratio:12.5f} {cents(ratio, up / down):11.2f} "
+        f"{p_w:18.3f} {p_o:10.3f}"
+    )
     assert abs(cents(ratio, up / down)) < 5            # the tuner measures the interval
 print(f"mean periodicity: WSOLA {np.mean(p_wsola):.3f}, plain OLA {np.mean(p_ola):.3f}")
-assert np.mean(p_wsola) > np.mean(p_ola) + 0.03        # alignment keeps the waveform coherent
+# alignment keeps the waveform coherent
+assert np.mean(p_wsola) > np.mean(p_ola) + 0.03
 ```
 
 The tuner measures the interval the pedal promises, within a few cents. The
@@ -1097,7 +1210,8 @@ that the tails are not distorted.
 
 ```{python}
 def pedalboard(x, eq=(1980.0, 6.0, 1.5), gain=6.0, t60=1.2, mix=0.3, harmony=0.0):
-    """equaliser -> distortion (x4 oversampling) -> reverb -> optional fifth-up harmonizer."""
+    """equaliser -> distortion (x4 oversampling) -> reverb -> optional fifth-up
+    harmonizer."""
     y = x
     if eq is not None:
         fc, gain_db, Q = eq
@@ -1110,7 +1224,9 @@ def pedalboard(x, eq=(1980.0, 6.0, 1.5), gain=6.0, t60=1.2, mix=0.3, harmony=0.0
 
 processed = pedalboard(dry)
 processed_h = pedalboard(dry, harmony=0.7)
-print(f"input peak {np.max(np.abs(dry)):.2f}, output peak {np.max(np.abs(processed)):.2f}")
+print(
+    f"input peak {np.max(np.abs(dry)):.2f}, output peak {np.max(np.abs(processed)):.2f}"
+)
 assert np.all(np.isfinite(processed)) and np.all(np.isfinite(processed_h))
 ```
 
@@ -1121,7 +1237,8 @@ notes start at the same instants as in the dry signal, and we reuse its onsets: 
 distortion that holds the level of the tails, the attacks are much harder to detect.
 
 ```{python}
-onsets = detect_onsets(dry)                            # the pedals add no delay: same onsets
+# the pedals add no delay: same onsets
+onsets = detect_onsets(dry)
 heard_dry = read_notes(dry, onsets)
 heard_nrv = read_notes(pedalboard(dry, mix=0.0), onsets)   # equaliser and distortion only
 heard_out = read_notes(processed, onsets)              # the whole chain
@@ -1130,8 +1247,10 @@ for (_, _, m1, c1), (_, _, m2, c2), (_, _, m3, c3) in zip(heard_dry, heard_nrv, 
     print(f"{note_name(m3):>5} {c1:+9.3f} {c2:+15.3f} {c3:+17.3f}")
 for heard in (heard_nrv, heard_out):
     assert [h[2] for h in heard] == [m for m, _ in SCORE]      # the same notes
-assert max(abs(h[3]) for h in heard_nrv) < 2.0                 # equaliser and distortion do not detune
-assert max(abs(h[3]) for h in heard_out) < 4.0                 # the reverb perturbs the reading a little
+# equaliser and distortion do not detune
+assert max(abs(h[3]) for h in heard_nrv) < 2.0
+# the reverb perturbs the reading a little
+assert max(abs(h[3]) for h in heard_out) < 4.0
 ```
 
 All the notes come out of the pedalboard with the pitch they were played: the
@@ -1147,7 +1266,15 @@ tuner measures that too. @fig-pedal-chain compares the spectrograms.
 fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.2), sharey=True)
 for ax, y, title in zip(axes, (dry, processed), ("dry", "after the pedalboard")):
     f_s, t_s, Sxx = signal.spectrogram(y, fs, window="hann", nperseg=1024, noverlap=896)
-    ax.pcolormesh(t_s, f_s / 1e3, 10 * np.log10(Sxx + 1e-12), vmin=-110, vmax=-30, shading="auto", rasterized=True)
+    ax.pcolormesh(
+        t_s,
+        f_s / 1e3,
+        10 * np.log10(Sxx + 1e-12),
+        vmin=-110,
+        vmax=-30,
+        shading="auto",
+        rasterized=True,
+    )
     ax.set(title=title, xlabel="time [s]", ylim=(0, 8))
 axes[0].set_ylabel("frequency [kHz]")
 plt.tight_layout()
@@ -1182,7 +1309,8 @@ def to_dbfs(x, level_db=-1.0):
     return x * 10 ** (level_db / 20) / np.max(np.abs(x))
 
 def quantise(x, bits, dither=None, rng=None):
-    """Round x (in [-1, 1]) to `bits` bits; dither=None or 'tpdf' (triangular, +-Delta, adds one LSB of noise)."""
+    """Round x (in [-1, 1]) to `bits` bits; dither=None or 'tpdf' (triangular, +-Delta,
+    adds one LSB of noise)."""
     delta = 2.0 ** (1 - bits)
     u = 0.0
     if dither == "tpdf":
@@ -1232,7 +1360,9 @@ step_dither = 2.0 / 256
 fig, ax = plt.subplots()
 for level in (0, step_dither / 4):
     constant = np.full(20000, level)
-    error = (quantise(constant, 8, dither="tpdf", rng=dither_rng) - constant) / step_dither
+    error = (
+        quantise(constant, 8, dither="tpdf", rng=dither_rng) - constant
+    ) / step_dither
     values, count = np.unique(error, return_counts=True)
     ax.stem(values, count / len(error), label=f"input = {level / step_dither:g} steps")
     assert np.allclose(error + level / step_dither, np.round(error + level / step_dither))
@@ -1259,7 +1389,9 @@ assert 2.7 < noise_ratio < 3.3
 
 seg = slice(0, int(0.3 * fs))
 f_e4 = midi_to_hz(64)
-spec = lambda y: 20 * np.log10(np.abs(np.fft.rfft(y[seg] * np.hanning(len(y[seg])), 1 << 15)) + 1e-12)
+spec = lambda y: 20 * np.log10(
+    np.abs(np.fft.rfft(y[seg] * np.hanning(len(y[seg])), 1 << 15)) + 1e-12
+)
 fq = np.fft.rfftfreq(1 << 15, 1 / fs)
 fig, ax = plt.subplots(figsize=(7, 3))
 ax.plot(fq / 1e3, spec(plain_q), color="0.6", lw=0.8, label="no dither")
@@ -1271,11 +1403,16 @@ ax.legend(fontsize=8)
 plt.tight_layout()
 plt.show()
 
-# The music is still there: the dithered output is correlated with it, as much as theory says.
+# The music is still there: the dithered output is correlated with it, as much as theory
+# says.
 sx = np.std(quiet)
 rho = np.corrcoef(quiet, dith_q)[0, 1]
-rho_theory = sx / np.sqrt(sx ** 2 + delta_q ** 2 / 4)      # the error has mean 0 given x and variance Delta^2/4
-print(f"correlation of the dithered output with the music: {rho:.3f} (theory {rho_theory:.3f}); without dither: silence")
+# the error has mean 0 given x and variance Delta^2/4
+rho_theory = sx / np.sqrt(sx ** 2 + delta_q ** 2 / 4)
+print(
+    f"correlation of the dithered output with the music: {rho:.3f} (theory "
+    f"{rho_theory:.3f}); without dither: silence"
+)
 assert abs(rho - rho_theory) < 0.02
 ```
 
@@ -1298,7 +1435,8 @@ analog reconstruction filter removes the images of 48 kHz.
 #| label: fig-pedal-out
 #| fig-cap: "Spectrum of the output before (24 kHz, grey) and after (48 kHz, blue) the 2x interpolator. The image of the spectrum above 12 kHz has been suppressed; the transition band of the filter is around 12 kHz."
 final_24k = quantise(to_dbfs(processed_h), 16)         # 16-bit master at 24 kHz
-final_48k = signal.resample_poly(final_24k, 2, 1, window=("kaiser", 9.0))   # zero-stuff, Kaiser low-pass, gain 2
+# zero-stuff, Kaiser low-pass, gain 2
+final_48k = signal.resample_poly(final_24k, 2, 1, window=("kaiser", 9.0))
 
 def band_power_db(y, rate, lo, hi):
     P = np.abs(np.fft.rfft(y)) ** 2
@@ -1313,7 +1451,8 @@ droop_db = 20 * np.log10(np.sinc(10e3 / 48e3))           # np.sinc(x) = sin(pi x
 print(f"hold droop of the converter at 10 kHz: {droop_db:.2f} dB")
 
 fig, ax = plt.subplots(figsize=(7, 3))
-for y, rate, c, lab in ((final_24k, fs, "0.6", "24 kHz"), (final_48k, 2 * fs, "C0", "48 kHz")):
+for y, rate, c, lab in ((final_24k, fs, "0.6", "24 "
+    "kHz"), (final_48k, 2 * fs, "C0", "48 kHz")):
     f = np.fft.rfftfreq(len(y), 1 / rate)
     S = 20 * np.log10(np.abs(np.fft.rfft(y * np.hanning(len(y)))) / len(y) + 1e-12)
     ax.plot(f / 1e3, S, color=c, lw=0.5, label=lab)
@@ -1330,7 +1469,11 @@ plays it, and the link saves it.
 
 ::: {.content-visible when-format="html"}
 ```{python}
-Clips({"The pedalboard output: 16 bits, 48 kHz": final_48k}, rate=2 * fs, download="pedalboard.wav")
+Clips(
+    {"The pedalboard output: 16 bits, 48 kHz": final_48k},
+    rate=2 * fs,
+    download="pedalboard.wav",
+)
 ```
 :::
 
@@ -1345,8 +1488,8 @@ Clips({"The pedalboard output: 16 bits, 48 kHz": final_48k}, rate=2 * fs, downlo
   window length; the $-3$ dB width of a line through a Hann window is
   $1.44F_s/N$.
 - A tuner is an **estimator**: the autocorrelation gives a robust coarse
-  estimate (@prp-autocorr), the periodogram refines it, and the accuracy reaches
-  the **Cramér–Rao bound** $12/(\eta N(N^2 - 1))$.
+  estimate (@prp-autocorr), the periodogram refines it, and its measured spread is
+  of the order of the **Cramér–Rao bound** $12/(\eta N(N^2 - 1))$.
 - A **peaking equaliser** has gain exactly $A^2$ at its centre (@prp-peaking); a
   **non-linearity** creates harmonics (odd ones if the curve is odd, see @prp-odd-harmonics)
   which alias unless the processing is done at an **oversampled** rate; a **Schroeder reverb** has a decay time set by the comb

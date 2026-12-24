@@ -301,7 +301,8 @@ so $h[n] = \frac{j}{2\pi}\cdot\frac{2\pi(-1)^n}{jn} = \frac{(-1)^n}{n}$.
 
 Like the ideal low-pass filter, this impulse response is infinite and decays
 like $1/n$; we window it to a finite length and delay it to make it causal,
-exactly as in @sec-filter-design. The first difference $x[n] - x[n-1]$ is the
+exactly as in @sec-filter-design. Over a symmetric range of $n$ it is
+antisymmetric: a type III filter of @prp-four-types. The first difference $x[n] - x[n-1]$ is the
 crudest differentiator: its response $1 - e^{-j\omega}$ has magnitude
 $2\sin(\omega/2)$, which matches $\omega$ only at low frequencies.
 
@@ -320,17 +321,22 @@ _, H_fd = signal.freqz([1, -1], worN=1024)
 T = 0.5
 n = np.arange(-400, 401)
 samples = x_test(n * T)
-dx_true = np.gradient(x_test(np.linspace(-200, 200, 400_001)), 1e-3)[::500]    # on the grid nT
+# on the grid nT
+dx_true = np.gradient(x_test(np.linspace(-200, 200, 400_001)), 1e-3)[::500]
 d_fir = np.convolve(samples, h_diff)[D: D + n.size] / T
 d_fd = np.diff(samples, prepend=samples[0]) / T
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 3))
 ax1.plot(w, w, "k--", lw=0.8); ax1.plot(w, np.abs(H_fd), label="first difference")
-ax1.plot(w, np.abs(H_fir), label="31-tap FIR"); ax1.set_xlabel(r"$\omega$"); ax1.legend(fontsize=8)
+ax1.plot(w, np.abs(H_fir), label="31-tap FIR")
+ax1.set_xlabel(r"$\omega$")
+ax1.legend(fontsize=8)
 mid = np.abs(n * T) < 20
 ax2.plot(n[mid] * T, (d_fd - dx_true)[mid], label="first difference")
 ax2.plot(n[mid] * T, (d_fir - dx_true)[mid], label="31-tap FIR")
-ax2.set_xlabel("t (s)"); ax2.set_title("derivative error", fontsize=10); ax2.legend(fontsize=8)
+ax2.set_xlabel("t (s)")
+ax2.set_title("derivative error", fontsize=10)
+ax2.legend(fontsize=8)
 plt.tight_layout()
 plt.show()
 
@@ -361,14 +367,18 @@ infinite and must be windowed:
 d, L = 0.3, 41
 D = (L - 1) // 2
 k = np.arange(L)
-h_frac = np.sinc(k - D - d) * signal.get_window(("kaiser", 6.0), L)     # total delay D + d samples
+# total delay D + d samples
+h_frac = np.sinc(k - D - d) * signal.get_window(("kaiser", 6.0), L)
 
 T = 0.5
 n = np.arange(-400, 401)
 delayed = np.convolve(x_test(n * T), h_frac)[D: D + n.size]
 exact = x_test((n - d) * T)
 mid = np.abs(n * T) < 50
-print(f"max error of the fractional delay by {d} samples: {np.abs(delayed - exact)[mid].max():.1e}")
+print(
+    f"max error of the fractional delay by {d} samples: "
+    f"{np.abs(delayed - exact)[mid].max():.1e}"
+)
 assert np.abs(delayed - exact)[mid].max() < 1e-3
 ```
 
@@ -399,6 +409,71 @@ plt.show()
 :::
 ::::
 
+### The analytic signal {#sec-analytic}
+
+A real sinusoid $\cos(\omega_0 n)$ is the sum of two complex exponentials, at
+$+\omega_0$ and $-\omega_0$ (@eq-cos-two-exponentials). The second one carries no
+new information. Removing it leaves $\tfrac12e^{j\omega_0 n}$, from which the
+amplitude is read as a modulus and the phase as an angle. The same can be done
+with any real signal.
+
+::: {#def-analytic-signal}
+## Hilbert transformer and analytic signal
+
+The **ideal Hilbert transformer** is the filter with frequency response
+$-j$ for $0 < \omega < \pi$, $+j$ for $-\pi < \omega < 0$, and $0$ at
+$\omega = 0$ and $\pm\pi$. If $\hat x$ is the output for a real input $x$, the
+**analytic signal** of $x$ is $x_{\mathrm a} = x + j\hat x$.
+:::
+
+::: {#prp-analytic}
+## The analytic signal has no negative frequencies
+
+For $0 < |\omega| < \pi$, the spectrum of $x_{\mathrm a}$ is $2X(e^{j\omega})$ if
+$\omega > 0$ and $0$ if $\omega < 0$. In particular, if
+$x[n] = A\cos(\omega_0 n + \varphi)$ with $0 < \omega_0 < \pi$, then
+$x_{\mathrm a}[n] = Ae^{j(\omega_0 n + \varphi)}$.
+:::
+
+::: {.proof}
+The spectrum of $x + j\hat x$ is $X(e^{j\omega})\,(1 + jH(e^{j\omega}))$, and
+$1 + j(-j) = 2$, $1 + j(j) = 0$. For the sinusoid, the Hilbert transformer turns
+$\cos(\omega_0 n + \varphi)$ into $\cos(\omega_0 n + \varphi - \pi/2) =
+\sin(\omega_0 n + \varphi)$, by its effect on the two exponentials at
+$\pm\omega_0$, and Euler's formula finishes.
+:::
+
+The ideal Hilbert transformer has the impulse response $h[n] = 2/(\pi n)$ for
+odd $n$ and $0$ for even $n$ (Exercise 7): infinite and two-sided, so in real
+time one uses an antisymmetric FIR approximation. For a recorded block,
+`scipy.signal.hilbert` computes $x_{\mathrm a}$ directly, by zeroing the
+negative-frequency half of the DFT. The modulus $|x_{\mathrm a}[n]|$ is the
+**envelope** of the signal and the derivative of its angle the **instantaneous
+frequency**. @sec-sdr meets both.
+
+```{python}
+#| label: fig-analytic
+#| fig-cap: "A sinusoid with slowly varying amplitude. The modulus of its analytic signal recovers the envelope (dashed), and the phase increment recovers the frequency."
+n = np.arange(2000)
+envelope = 1 + 0.6 * np.cos(2 * np.pi * 3 * n / n.size)
+x_am = envelope * np.cos(2 * np.pi * 100 * n / n.size)
+x_a = signal.hilbert(x_am)
+
+freq = np.diff(np.unwrap(np.angle(x_a))) / (2 * np.pi) * n.size    # cycles per record
+assert np.allclose(x_a.real, x_am)
+assert np.allclose(np.abs(x_a), envelope) and np.allclose(freq, 100)
+
+fig, ax = plt.subplots()
+ax.plot(n[:500], x_am[:500], lw=0.8, label="signal")
+ax.plot(n[:500], np.abs(x_a)[:500], "k--", label=r"$|x_a[n]|$")
+ax.set_xlabel("$n$"); ax.legend(fontsize=8, loc="upper right")
+plt.show()
+```
+
+The recovery is exact here because the record holds whole periods and the
+envelope varies much more slowly than the carrier, so that all the frequencies
+of the signal are positive or negative copies of a band away from 0.
+
 ### Extension: when the clock moves
 
 If the clock's sampling instant moves by $\varepsilon[n]$ seconds, the
@@ -417,8 +492,14 @@ for clock_tone in (1000, 10000):
     phase = 2 * np.pi * clock_tone * nominal
     error_clock = np.sin(2 * np.pi * clock_tone * (nominal + clock_error)) - np.sin(phase)
     linear_error = 2 * np.pi * clock_tone * np.cos(phase) * clock_error
-    assert np.max(abs(error_clock - linear_error)) <= (2 * np.pi * clock_tone * 100e-9)**2 / 2
-    print(f"{clock_tone:5d} Hz: clock-induced RMS error {np.sqrt(np.mean(error_clock**2)):.6f}")
+    assert (
+        np.max(abs(error_clock - linear_error))
+        <= (2 * np.pi * clock_tone * 100e-9) ** 2 / 2
+    )
+    print(
+        f"{clock_tone:5d} Hz: clock-induced RMS error "
+        f"{np.sqrt(np.mean(error_clock**2)):.6f}"
+    )
 ```
 
 These errors exist even before amplitude is rounded. @sec-quantization
@@ -441,6 +522,8 @@ changes the sample values on an ideal clock and models that error separately.
 - Analog LTI operations become digital filters with
   $H(e^{j\omega}) = G(\omega F_s/2\pi)$: the differentiator has $h[n] = (-1)^n/n$
   (@prp-ideal-differentiator), the fractional delay $h[n] = \operatorname{sinc}(n - d)$.
+- The analytic signal $x + j\hat x$ keeps only the positive frequencies; its
+  modulus is the envelope (@prp-analytic).
 
 ## Exercises
 
@@ -469,3 +552,7 @@ See @sec-solution-11 for a worked solution.
    delay to sub-sample precision by cross-correlation followed by interpolation
    of the peak, align the signals with a fractional delay filter, and average
    them. By how many dB does the SNR improve?
+7. **Hilbert transformer.** By the inversion formula, show that the impulse
+   response of @def-analytic-signal is $2/(\pi n)$ for odd $n$ and 0 for even
+   $n$. Window it to 63 taps and compare its envelope estimate with that of
+   `scipy.signal.hilbert`.

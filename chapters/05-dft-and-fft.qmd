@@ -116,7 +116,8 @@ W = dft_matrix(N)
 x = rng.normal(size=N) + 1j * rng.normal(size=N)
 
 assert np.allclose(W @ W.conj().T, N * np.eye(N))                 # orthogonality
-assert np.allclose(W @ x, np.fft.fft(x))                          # same convention as NumPy
+# same convention as NumPy
+assert np.allclose(W @ x, np.fft.fft(x))
 assert np.allclose(W.conj().T @ (W @ x) / N, x)                   # inversion
 assert np.allclose(np.fft.ifft(np.fft.fft(x)), x)
 print("all checks passed for N =", N)
@@ -169,8 +170,11 @@ plus noise.
 #| fig-cap: "A 50 Hz hum with a 150 Hz harmonic and noise (top), and the magnitude of its DFT plotted against frequency in Hz, with the zero frequency in the centre (bottom). Each sinusoid appears twice, at $\\pm f$, with height $NA/2$."
 fs, N = 1000, 500
 n = np.arange(N)
-x = 1.0 * np.cos(2 * np.pi * 50 * n / fs + 0.4) + 0.3 * np.cos(2 * np.pi * 150 * n / fs - 1.0) \
+x = (
+    1.0 * np.cos(2 * np.pi * 50 * n / fs + 0.4)
+    + 0.3 * np.cos(2 * np.pi * 150 * n / fs - 1.0)
     + 0.2 * rng.normal(size=N)
+)
 
 X = np.fft.fft(x)
 f = np.fft.fftfreq(N, d=1 / fs)                       # Hz, negative for the upper bins
@@ -259,11 +263,16 @@ X, Y = np.fft.fft(x), np.fft.fft(y)
 k = np.arange(N)
 WN = np.exp(-2j * np.pi / N)
 
-assert np.allclose(np.fft.fft(2 * x + 3j * y), 2 * X + 3j * Y)                            # 1
-assert np.allclose(np.fft.fft(np.roll(x, m)), WN ** (k * m) * X)                          # 2
-assert np.allclose(np.fft.fft(np.exp(2j * np.pi * k0 * k / N) * x), np.roll(X, k0))       # 3
-assert np.allclose(X[(N - k) % N], np.conj(X))                                            # 4
-assert np.isclose(np.sum(np.abs(x) ** 2), np.sum(np.abs(X) ** 2) / N)                     # 5
+# 1
+assert np.allclose(np.fft.fft(2 * x + 3j * y), 2 * X + 3j * Y)
+# 2
+assert np.allclose(np.fft.fft(np.roll(x, m)), WN ** (k * m) * X)
+# 3
+assert np.allclose(np.fft.fft(np.exp(2j * np.pi * k0 * k / N) * x), np.roll(X, k0))
+# 4
+assert np.allclose(X[(N - k) % N], np.conj(X))
+# 5
+assert np.isclose(np.sum(np.abs(x) ** 2), np.sum(np.abs(X) ** 2) / N)
 assert np.isclose(np.vdot(y, x), np.vdot(Y, X) / N)
 print("properties 1-5 verified")
 ```
@@ -307,7 +316,9 @@ def circular_convolution(x, y):
     return np.array([sum(x[m] * y[(n - m) % N] for m in range(N)) for n in range(N)])
 
 x, y = rng.normal(size=32), rng.normal(size=32)
-assert np.allclose(circular_convolution(x, y), np.fft.ifft(np.fft.fft(x) * np.fft.fft(y)).real)
+assert np.allclose(
+    circular_convolution(x, y), np.fft.ifft(np.fft.fft(x) * np.fft.fft(y)).real
+)
 print("circular convolution theorem verified")
 ```
 
@@ -316,7 +327,9 @@ print("circular convolution theorem verified")
 Computing the DFT as a matrix product takes $N^2$ complex multiplications. For a
 one-second audio signal at 48 kHz that is over $2\times10^9$, far too many. The
 FFT, published by Cooley and Tukey in 1965 [@cooley1965] (and known to Gauss),
-reduces this to about $\frac N2\log_2 N$, a million times fewer for this example.
+reduces this to about $\frac N2\log_2 N$ when $N$ is a power of two. Taking
+$N = 2^{16} = 65\,536$, a little over a second of audio, that is
+$5\times10^5$ multiplications instead of $4\times10^9$: 8 000 times fewer.
 
 The idea is divide and conquer. Let $N$ be even and split $\mathbf{x}$ into its
 even-indexed samples $e[m] = x[2m]$ and odd-indexed samples $o[m] = x[2m + 1]$,
@@ -455,7 +468,8 @@ h = np.linspace(1, 0, 15)
 linear = np.convolve(x, h)
 
 def fft_circular(x, h, N):
-    return np.fft.ifft(np.fft.fft(x, N) * np.fft.fft(h, N)).real    # fft(x, N) zero-pads to N
+    # fft(x, N) zero-pads to N
+    return np.fft.ifft(np.fft.fft(x, N) * np.fft.fft(h, N)).real
 
 fig, axes = plt.subplots(3, 1, figsize=(7, 5.5), sharex=True, sharey=True)
 for ax, (title, y) in zip(axes, [("linear, length 34", linear),
@@ -467,7 +481,9 @@ plt.tight_layout()
 plt.show()
 
 assert np.allclose(fft_circular(x, h, 34), linear)
-assert np.allclose(fft_circular(x, h, 64)[:34], linear) and np.allclose(fft_circular(x, h, 64)[34:], 0)
+assert np.allclose(fft_circular(x, h, 64)[:34], linear) and np.allclose(
+    fft_circular(x, h, 64)[34:], 0
+)
 ```
 
 ### Fast convolution in practice
@@ -483,13 +499,16 @@ envelope.
 fs = 8000
 dry = rng.normal(size=2 * fs)                                          # 2 s of signal
 t = np.arange(fs) / fs
-room = rng.normal(size=fs) * np.exp(-t / 0.15)                         # 1 s of decaying echoes
+# 1 s of decaying echoes
+room = rng.normal(size=fs) * np.exp(-t / 0.15)
 
 t_direct = timeit(lambda: np.convolve(dry, room), number=1)
 t_fft = timeit(lambda: signal.fftconvolve(dry, room), number=3) / 3
 assert np.allclose(np.convolve(dry, room), signal.fftconvolve(dry, room))
 print(f"direct convolution: {t_direct * 1000:8.1f} ms")
-print(f"FFT convolution   : {t_fft * 1000:8.1f} ms   ({t_direct / t_fft:.0f} times faster)")
+print(
+    f"FFT convolution   : {t_fft * 1000:8.1f} ms   ({t_direct / t_fft:.0f} times faster)"
+)
 ```
 
 For a filter with a handful of coefficients, direct convolution is cheaper.

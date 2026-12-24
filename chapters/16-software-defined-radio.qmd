@@ -54,49 +54,70 @@ def wav_base64(x, rate):
     pcm = np.round(np.clip(x, -1, 1) * 32767).astype("<i2")
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
-        w.setnchannels(1 if x.ndim == 1 else x.shape[1]); w.setsampwidth(2); w.setframerate(rate)
+        w.setnchannels(1 if x.ndim == 1 else x.shape[1])
+        w.setsampwidth(2)
+        w.setframerate(rate)
         w.writeframes(pcm.tobytes())
     return base64.b64encode(buf.getvalue()).decode()
 
 class Clips:
-    """Labelled audio players, shown in the HTML edition (the same trick as the GIF animations)."""
+    """Labelled audio players, shown in the HTML edition (the same trick as the GIF
+    animations)."""
     def __init__(self, clips, rate):
         self.html = "".join(
             f'<div style="margin:0.4em 0"><div style="font-size:0.9em">{label}</div>'
-            f'<audio controls preload="none" src="data:audio/wav;base64,{wav_base64(x, rate)}"></audio></div>'
-            for label, x in clips.items())
+            f'<audio controls preload="none" '
+            f'src="data:audio/wav;base64,{wav_base64(x, rate)}"></audio></div>'
+            for label, x in clips.items()
+        )
 
     def _repr_html_(self):
         return self.html
 
 def welch_psd(x, rate, nperseg=4096):
-    """Welch estimate of the power spectral density (Hann window, 50 % overlap), in units^2 per Hz.
+    """Welch estimate of the power spectral density (Hann window, 50 % overlap), in
+    units^2 per Hz.
 
-    A complex signal gives a two-sided result with the frequencies centred on zero; a real one, a
-    one-sided result. (scipy.signal.welch fails on signals of more than about 10^5 samples in the
-    browser, where array sizes are 32-bit, so we write it: it is a loop over the segments.)"""
+    A complex signal gives a two-sided result with the frequencies centred on zero; a real
+    one, a one-sided result. (scipy.signal.welch fails on signals of more than about 10^5
+    samples in the browser, where array sizes are 32-bit, so we write it: it is a loop
+    over the segments.)"""
     w = np.hanning(nperseg)
     hop = nperseg // 2
     n_seg = (len(x) - nperseg) // hop + 1
     if np.iscomplexobj(x):
-        acc = sum(np.abs(np.fft.fft(x[k * hop:k * hop + nperseg] * w)) ** 2 for k in range(n_seg))
+        acc = sum(
+            np.abs(np.fft.fft(x[k * hop : k * hop + nperseg] * w)) ** 2
+            for k in range(n_seg)
+        )
         f, P = np.fft.fftfreq(nperseg, 1 / rate), acc / (n_seg * rate * np.sum(w ** 2))
         order = np.argsort(f)
         return f[order], P[order]
-    acc = sum(np.abs(np.fft.rfft(x[k * hop:k * hop + nperseg] * w)) ** 2 for k in range(n_seg))
+    acc = sum(
+        np.abs(np.fft.rfft(x[k * hop : k * hop + nperseg] * w)) ** 2 for k in range(n_seg)
+    )
     P = acc / (n_seg * rate * np.sum(w ** 2))
-    P[1:-1] *= 2                                               # one-sided: fold the negative frequencies in
+    # one-sided: fold the negative frequencies in
+    P[1:-1] *= 2
     return np.fft.rfftfreq(nperseg, 1 / rate), P
 
 def psd_db(x, rate, nperseg=4096):
-    """Power spectral density of a (complex) signal in dB, with the frequencies centred on zero."""
+    """Power spectral density of a (complex) signal in dB, with the frequencies centred
+    on zero."""
     f, P = welch_psd(x, rate, nperseg)
     return f, 10 * np.log10(P + 1e-30)
 
 # Our estimator agrees with SciPy's on a signal that SciPy can handle.
 x_chk = rng.normal(size=20_000) + 1j * rng.normal(size=20_000)
 f_ours, P_ours = welch_psd(x_chk, 1000.0, 512)
-f_sp, P_sp = signal.welch(x_chk, 1000.0, window=np.hanning(512), nperseg=512, detrend=False, return_onesided=False)
+f_sp, P_sp = signal.welch(
+    x_chk,
+    1000.0,
+    window=np.hanning(512),
+    nperseg=512,
+    detrend=False,
+    return_onesided=False,
+)
 assert np.allclose(P_ours, P_sp[np.argsort(f_sp)], rtol=1e-6)
 ```
 
@@ -136,7 +157,8 @@ circuit does not:
 Two of these claims can be shown in a few lines.
 
 ```{python}
-# (1) Repeatability: the cut-off of an RC low-pass is 1/(2 pi R C); with parts of 5 % tolerance
+# (1) Repeatability: the cut-off of an RC low-pass is 1/(2 pi R C); with parts of 5 %
+# tolerance
 #     every copy of the "same" filter is different. A digital filter has no tolerance.
 n_copies = 10_000
 R = 10e3 * rng.uniform(0.95, 1.05, n_copies)               # 10 kOhm, +-5 %
@@ -144,10 +166,15 @@ C = 1e-9 * rng.uniform(0.95, 1.05, n_copies)               # 1 nF, +-5 %
 fc = 1 / (2 * np.pi * R * C)
 nominal = 1 / (2 * np.pi * 10e3 * 1e-9)
 spread = (fc.max() - fc.min()) / nominal
-print(f"analog RC filter, nominal cut-off {nominal / 1e3:.2f} kHz: copies range over {100 * spread:.1f} % of it")
-assert spread > 0.15                                        # parts of 5 % give copies that differ by 15 % or more
+print(
+    f"analog RC filter, nominal cut-off {nominal / 1e3:.2f} kHz: copies range over "
+    f"{100 * spread:.1f} % of it"
+)
+# parts of 5 % give copies that differ by 15 % or more
+assert spread > 0.15
 
-# (2) Noise accumulation: copy a signal through N analog stages, each adding noise 60 dB below it.
+# (2) Noise accumulation: copy a signal through N analog stages, each adding noise 60 dB
+# below it.
 x = np.sin(2 * np.pi * 440 * np.arange(48_000) / 48_000)
 analog = x.copy()
 for stage in range(1, 11):
@@ -158,7 +185,10 @@ for stage in range(1, 11):
 digital = x.astype(np.float32).copy()
 for stage in range(10):
     digital = digital.copy()                                # a bit-exact copy, ten times
-print(f"after 10 digital copies: identical = {np.array_equal(digital, x.astype(np.float32))}")
+print(
+    f"after 10 digital copies: identical = "
+    f"{np.array_equal(digital, x.astype(np.float32))}"
+)
 assert np.array_equal(digital, x.astype(np.float32))
 assert 49 < snr < 51                                        # 60 dB - 10 log10(10) = 50 dB
 ```
@@ -190,32 +220,48 @@ the program. @fig-sdr-chains compares a traditional receiver with an SDR.
 
 ```{python}
 #| label: fig-sdr-chains
-#| fig-cap: "A traditional superheterodyne receiver (top) and a software-defined radio (bottom). Orange blocks are analog hardware, blue blocks are computation. In the SDR the analog part ends in the converter, and everything the radio does (choosing the channel, demodulating, processing the audio) is a program."
-def draw_chain(ax, blocks, y):
-    """Draw a row of boxes joined by arrows; each block is (label, 'analog' or 'digital')."""
-    x, w, gap = 0.0, 1.0, 0.32
+#| fig-cap: "A traditional superheterodyne receiver (left) and a software-defined radio (right). Orange blocks are analog hardware, blue blocks are computation. In the SDR the analog part ends in the converter, and everything the radio does (choosing the channel, demodulating, processing the audio) is a program."
+def draw_chain(ax, blocks, x, title):
+    """A column of boxes joined by arrows; each block is (label, 'analog' or
+    'digital')."""
     colours = {"analog": "#f4c27a", "digital": "#9ec5e8"}
+    ax.text(x + 0.9, 0.55, title, ha="center", fontsize=9, weight="bold")
     for i, (label, kind) in enumerate(blocks):
-        ax.add_patch(FancyBboxPatch((x, y - 0.32), w, 0.64, boxstyle="round,pad=0.02,rounding_size=0.08",
-                                    fc=colours[kind], ec="0.25", lw=0.8))
-        ax.text(x + w / 2, y, label, ha="center", va="center", fontsize=6.4)
+        y = -i
+        ax.add_patch(FancyBboxPatch((x, y - 0.3), 1.8, 0.6, fc=colours[kind], ec="0.25",
+                                    lw=0.8, boxstyle="round,pad=0.02,rounding_size=0.08"))
+        ax.text(x + 0.9, y, label, ha="center", va="center", fontsize=8.5)
         if i:
-            ax.add_patch(FancyArrowPatch((x - gap, y), (x, y), arrowstyle="-|>", mutation_scale=7, lw=0.8, color="0.25"))
-        x += w + gap
-    return x - gap
+            ax.add_patch(
+                FancyArrowPatch(
+                    (x + 0.9, y + 0.7),
+                    (x + 0.9, y + 0.3),
+                    arrowstyle="-|>",
+                    mutation_scale=8,
+                    color="0.25",
+                )
+            )
 
-traditional = [("antenna", "analog"), ("RF filter\n+ amplifier", "analog"), ("mixer\n(oscillator)", "analog"),
-               ("IF filter", "analog"), ("analog\ndemodulator", "analog"), ("audio\namplifier", "analog"),
-               ("loud-\nspeaker", "analog")]
-software = [("antenna", "analog"), ("RF filter\n+ amplifier", "analog"), ("mixer\n(oscillator)", "analog"),
-            ("anti-alias\nfilter", "analog"), ("ADC", "analog"), ("channel filter\n+ decimation", "digital"),
-            ("demodulation\n+ stereo", "digital"), ("audio\nprocessing", "digital"), ("DAC +\nspeaker", "analog")]
-fig, ax = plt.subplots(figsize=(7.4, 2.5))
-width = max(draw_chain(ax, traditional, 1.5), draw_chain(ax, software, 0.35))
-ax.set(xlim=(-0.1, width + 0.1), ylim=(-0.1, 2.0))
+traditional = [("antenna", "analog"), ("RF filter + amplifier", "analog"),
+               ("mixer (oscillator)", "analog"), ("IF filter", "analog"),
+               ("analog demodulator", "analog"), ("audio amplifier", "analog"),
+               ("loudspeaker", "analog")]
+software = [
+    ("antenna", "analog"),
+    ("RF filter + amplifier", "analog"),
+    ("mixer (oscillator)", "analog"),
+    ("anti-alias filter", "analog"),
+    ("ADC", "analog"),
+    ("channel filter + decimation", "digital"),
+    ("demodulation + stereo", "digital"),
+    ("audio processing", "digital"),
+    ("DAC + loudspeaker", "analog"),
+]
+fig, ax = plt.subplots(figsize=(6, 5))
+draw_chain(ax, traditional, 0.0, "traditional receiver")
+draw_chain(ax, software, 2.4, "software-defined radio")
+ax.set(xlim=(-0.1, 4.3), ylim=(-8.4, 0.9))
 ax.axis("off")
-ax.text(-0.05, 1.95, "traditional receiver", fontsize=8, weight="bold", va="top")
-ax.text(-0.05, 0.8, "software-defined radio", fontsize=8, weight="bold", va="top")
 plt.tight_layout()
 plt.show()
 ```
@@ -244,10 +290,18 @@ complex samples per second (we use this number for the whole chapter):
 
 ```{python}
 f_max = 108e6                                              # top of the FM band, Hz
-direct_rate = 2 * f_max                                    # real samples per second to sample the RF itself
-iq_rate = 0.96e6                                           # complex samples per second after the mixer
-print(f"sampling the radio frequency: {direct_rate / 1e6:.0f} million real samples per second")
-print(f"I/Q after the mixer: {iq_rate / 1e6:.2f} million complex = {2 * iq_rate / 1e6:.2f} million real samples per second")
+# real samples per second to sample the RF itself
+direct_rate = 2 * f_max
+# complex samples per second after the mixer
+iq_rate = 0.96e6
+print(
+    f"sampling the radio frequency: {direct_rate / 1e6:.0f} million real samples per "
+    f"second"
+)
+print(
+    f"I/Q after the mixer: {iq_rate / 1e6:.2f} million complex = {2 * iq_rate / 1e6:.2f} "
+    f"million real samples per second"
+)
 print(f"ratio: {direct_rate / (2 * iq_rate):.0f} times fewer")
 assert direct_rate / (2 * iq_rate) > 100
 ```
@@ -283,7 +337,7 @@ that path. The full project is laid out below.
 
 | Stage | What we do | Tools of the book |
 |---|---|---|
-| **1. The antenna** | Synthesise the capture: four stations, noise, tuner error, 8-bit converter | modulation, noise, quantisation |
+| 1. The antenna | Synthesise the capture: four stations, noise, tuner error, 8-bit converter | modulation, noise, quantisation |
 | 2. Spectrum | Look at the band, find the stations, measure the tuner error | DFT, windows, PSD |
 | 3. Tuning | Move the chosen station to zero frequency | complex exponentials |
 | 4. Channel selection | Filter out the neighbours and reduce the rate | FIR design, multirate |
@@ -310,7 +364,8 @@ whip), where $c \approx 3\times10^8$ m/s is the speed of light.
 
 ```{python}
 c_light = 299_792_458.0
-for name, f in (("a voice, 1 kHz", 1e3), ("AM broadcasting, 1 MHz", 1e6), ("FM broadcasting, 100 MHz", 100e6),
+for name, f in (("a voice, 1 "
+    "kHz", 1e3), ("AM broadcasting, 1 MHz", 1e6), ("FM broadcasting, 100 MHz", 100e6),
                 ("a mobile phone, 2 GHz", 2e9)):
     lam = c_light / f
     print(f"{name:26s} wavelength {lam:12.2f} m, quarter-wave antenna {lam / 4:10.3f} m")
@@ -373,7 +428,13 @@ fm = np.cos(phase)
 fig, axes = plt.subplots(2, 2, figsize=(7.4, 4.2))
 for col, (x, name) in enumerate(((am, "AM"), (fm, "FM"))):
     axes[0, col].plot(t[:256] * 1e3, x[:256], lw=0.8)
-    axes[0, col].plot(t[:256] * 1e3, 1 + 0.8 * message[:256] if name == "AM" else np.ones(256), "--", color="C3", lw=0.7)
+    axes[0, col].plot(
+        t[:256] * 1e3,
+        1 + 0.8 * message[:256] if name == "AM" else np.ones(256),
+        "--",
+        color="C3",
+        lw=0.7,
+    )
     axes[0, col].set(title=name, xlabel="time [ms]")
     X = 20 * np.log10(np.abs(np.fft.rfft(x * np.hanning(len(x)))) / len(x) * 4 + 1e-6)
     axes[1, col].plot(np.fft.rfftfreq(len(x), 1 / fs_demo) / 1e3, X, lw=0.7)
@@ -381,13 +442,23 @@ for col, (x, name) in enumerate(((am, "AM"), (fm, "FM"))):
 plt.tight_layout()
 plt.show()
 
-# AM with a tone has exactly three lines: the carrier and two sidelines of relative amplitude mu/2.
+# AM with a tone has exactly three lines: the carrier and two sidelines of relative
+# amplitude mu/2.
 X = np.abs(np.fft.rfft(am)) / (len(am) / 2)
 k_c = fc_demo * len(am) // fs_demo
 lines = X[[k_c - fm_demo, k_c, k_c + fm_demo]]
 print("AM lines (carrier - fm, carrier, carrier + fm):", np.round(lines, 4))
-assert np.allclose(lines, [0.4, 1.0, 0.4], atol=1e-6)         # mu = 0.8: sidelines of mu/2
-assert np.max(X[(np.arange(len(X)) < k_c - fm_demo - 1) | (np.arange(len(X)) > k_c + fm_demo + 1)]) < 1e-9
+# mu = 0.8: sidelines of mu/2
+assert np.allclose(lines, [0.4, 1.0, 0.4], atol=1e-6)
+assert (
+    np.max(
+        X[
+            (np.arange(len(X)) < k_c - fm_demo - 1)
+            | (np.arange(len(X)) > k_c + fm_demo + 1)
+        ]
+    )
+    < 1e-9
+)
 ```
 
 The AM spectrum has three lines: the carrier, and two *sidelines* at
@@ -454,19 +525,27 @@ and compute the power inside the Carson band.
 ```{python}
 #| label: fig-fm-spectrum
 #| fig-cap: "Lines of the spectrum of an FM tone for three modulation indices, as measured on the signal (dots) and given by the Bessel functions $J_n(\\beta)$ (crosses). The shaded band is Carson's: $|n| \\le \\beta + 1$. A larger index spreads the power over more lines."
-fs_t, f_m_t, N_t = 48_000, 1_000, 48_000                       # one second: 1000 whole periods
+# one second: 1000 whole periods
+fs_t, f_m_t, N_t = 48_000, 1_000, 48_000
 tt = np.arange(N_t) / fs_t
 fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.6), sharey=True)
 for ax, beta in zip(axes, (0.5, 2.0, 5.0)):
-    z = np.exp(1j * beta * np.sin(2 * np.pi * f_m_t * tt))      # complex envelope of the FM tone
+    # complex envelope of the FM tone
+    z = np.exp(1j * beta * np.sin(2 * np.pi * f_m_t * tt))
     Z = np.fft.fft(z) / N_t
     n = np.arange(-12, 13)
     measured = np.abs(Z[(n * f_m_t * N_t // fs_t) % N_t])
-    assert np.allclose(measured, np.abs(special.jv(n, beta)), atol=1e-12)          # @prp-fm-tone
-    assert abs(np.sum(np.abs(Z) ** 2) - 1) < 1e-12                                 # sum of J_n^2 is 1
+    # @prp-fm-tone
+    assert np.allclose(measured, np.abs(special.jv(n, beta)), atol=1e-12)
+    # sum of J_n^2 is 1
+    assert abs(np.sum(np.abs(Z) ** 2) - 1) < 1e-12
     inside = np.abs(n) <= beta + 1
     carson_power = np.sum(special.jv(n[inside], beta) ** 2)
-    print(f"beta = {beta}: lines with |n| <= {int(beta + 1)} carry {100 * carson_power:.2f} % of the power")
+    print(
+        f"beta = {beta}: lines with |n| <= {int(beta + 1)} carry "
+        f"{100 * carson_power:.2f} "
+        f"% of the power"
+    )
     assert carson_power > 0.98
     ax.axvspan(-beta - 1.5, beta + 1.5, color="C1", alpha=0.15)
     ax.plot(n, measured, "o", ms=4)
@@ -534,18 +613,26 @@ envelope.
 fs_r, fc_r = 800_000, 100_000
 n_r = np.arange(int(0.05 * fs_r))
 t_r = n_r / fs_r
-msg = np.sin(2 * np.pi * 1_000 * t_r) + 0.5 * np.sin(2 * np.pi * 2_300 * t_r)      # a two-tone message
-z_true = np.exp(1j * 2 * np.pi * 20_000 * np.cumsum(msg) / fs_r)                    # FM, k_f = 20 kHz
-s_rf = np.real(z_true * np.exp(2j * np.pi * fc_r * t_r))                            # the radio-frequency signal
-lowpass = signal.firwin(255, 60_000, fs=fs_r)                                       # cut-off between W and 2 f_c - W
+# a two-tone message
+msg = np.sin(2 * np.pi * 1_000 * t_r) + 0.5 * np.sin(2 * np.pi * 2_300 * t_r)
+# FM, k_f = 20 kHz
+z_true = np.exp(1j * 2 * np.pi * 20_000 * np.cumsum(msg) / fs_r)
+# the radio-frequency signal
+s_rf = np.real(z_true * np.exp(2j * np.pi * fc_r * t_r))
+# cut-off between W and 2 f_c - W
+lowpass = signal.firwin(255, 60_000, fs=fs_r)
 I = np.convolve(2 * s_rf * np.cos(2 * np.pi * fc_r * t_r), lowpass, mode="same")
 Q = np.convolve(-2 * s_rf * np.sin(2 * np.pi * fc_r * t_r), lowpass, mode="same")
 z_rec = I + 1j * Q
-inner = slice(300, len(t_r) - 300)                                                  # away from the edge effects
+# away from the edge effects
+inner = slice(300, len(t_r) - 300)
 err = np.linalg.norm((z_rec - z_true)[inner]) / np.linalg.norm(z_true[inner])
 print(f"relative error of the recovered complex envelope: {err:.1e}")
 assert err < 5e-3
-print(f"samples per second: the radio signal needs {fs_r}, the envelope needs only about {2 * 60_000} (I and Q at ~{60_000} Hz bandwidth)")
+print(
+    f"samples per second: the radio signal needs {fs_r}, the envelope needs only about "
+    f"{2 * 60_000} (I and Q at ~{60_000} Hz bandwidth)"
+)
 ```
 
 The envelope is recovered, to the precision of the filter, from the real signal
@@ -586,19 +673,29 @@ message of the scaled-down radio:
 
 ```{python}
 def discriminator(z, rate):
-    """Instantaneous frequency (Hz) of a complex signal: (rate / 2 pi) arg(z[n] conj(z[n-1]))."""
+    """Instantaneous frequency (Hz) of a complex signal: (rate / 2 pi) arg(z[n]
+    conj(z[n-1]))."""
     return rate / (2 * np.pi) * np.angle(z[1:] * np.conj(z[:-1]))
 ```
 
 ```{python}
 freq = discriminator(z_true, fs_r)
-assert np.allclose(freq, 20_000 * msg[1:], atol=1e-8)               # exact, @prp-discriminator
-fading = 1.0 + 0.8 * np.sin(2 * np.pi * 37 * t_r) * rng.uniform(0.5, 1.0, len(t_r))   # an irregular amplitude, always > 0
+# exact, @prp-discriminator
+assert np.allclose(freq, 20_000 * msg[1:], atol=1e-8)
+# an irregular amplitude, always > 0
+fading = 1.0 + 0.8 * np.sin(2 * np.pi * 37 * t_r) * rng.uniform(0.5, 1.0, len(t_r))
 freq_fading = discriminator(fading * z_true, fs_r)
-assert np.allclose(freq_fading, freq, atol=1e-8)                    # the amplitude does not matter
-freq_rf = discriminator(z_rec, fs_r)                                # from the mixer's output
-print(f"discriminator on the exact envelope: error {np.max(np.abs(freq - 20_000 * msg[1:])):.1e} Hz; "
-      f"after the mixer: {np.max(np.abs(freq_rf - 20_000 * msg[1:])[300:-300]):.0f} Hz of a deviation of 20000 Hz")
+# the amplitude does not matter
+assert np.allclose(freq_fading, freq, atol=1e-8)
+# from the mixer's output
+freq_rf = discriminator(z_rec, fs_r)
+print(
+    f"discriminator on the exact envelope: error "
+    f"{np.max(np.abs(freq - 20_000 * msg[1:])):.1e} Hz; "
+    f"after the mixer: {np.max(np.abs(freq_rf - 20_000 * msg[1:])[300:-300]):.0f} Hz of "
+    f"a "
+    f"deviation of 20000 Hz"
+)
 assert np.max(np.abs(freq_rf - 20_000 * msg[1:])[300:-300]) < 200
 ```
 
@@ -666,7 +763,8 @@ is its inverse, a two-tap FIR filter, which is exact:
 
 ```{python}
 def pre_emphasis(x, rate, tau=50e-6):
-    """Boost of the high frequencies: the inverse of the one-pole de-emphasis, (x[n] - a x[n-1]) / (1 - a)."""
+    """Boost of the high frequencies: the inverse of the one-pole de-emphasis, (x[n] -
+    a x[n-1]) / (1 - a)."""
     a = np.exp(-1 / (tau * rate))
     return signal.lfilter([1, -a], [1 - a], x)
 
@@ -678,11 +776,22 @@ def de_emphasis(y, rate, tau=50e-6):
 
 ```{python}
 x_test = rng.normal(size=5_000)
-assert np.allclose(de_emphasis(pre_emphasis(x_test, 48_000), 48_000), x_test, atol=1e-12)   # exact inverses
-w_, h_ = signal.freqz([1, -np.exp(-1 / (50e-6 * 48_000))], [1 - np.exp(-1 / (50e-6 * 48_000))], worN=[1e-9, 2 * np.pi * 15_000 / 48_000])
-print(f"gain of the pre-emphasis at 15 kHz: {20 * np.log10(abs(h_[1])):.1f} dB "
-      f"(the analog curve 1 + j 2 pi f tau gives {20 * np.log10(abs(1 + 2j * np.pi * 15_000 * 50e-6)):.1f} dB)")
-assert abs(20 * np.log10(abs(h_[1])) - 20 * np.log10(abs(1 + 2j * np.pi * 15_000 * 50e-6))) < 2
+# exact inverses
+assert np.allclose(de_emphasis(pre_emphasis(x_test, 48_000), 48_000), x_test, atol=1e-12)
+w_, h_ = signal.freqz(
+    [1, -np.exp(-1 / (50e-6 * 48_000))],
+    [1 - np.exp(-1 / (50e-6 * 48_000))],
+    worN=[1e-9, 2 * np.pi * 15_000 / 48_000],
+)
+print(
+    f"gain of the pre-emphasis at 15 kHz: {20 * np.log10(abs(h_[1])):.1f} dB "
+    f"(the analog curve 1 + j 2 pi f tau gives "
+    f"{20 * np.log10(abs(1 + 2j * np.pi * 15_000 * 50e-6)):.1f} dB)"
+)
+assert (
+    abs(20 * np.log10(abs(h_[1])) - 20 * np.log10(abs(1 + 2j * np.pi * 15_000 * 50e-6)))
+    < 2
+)
 ```
 
 ### What a station plays: the program material
@@ -696,7 +805,8 @@ from one another, and the stereo ones have $L \ne R$, so that the receiver can
 show that it reconstructs the stereo image.
 
 ```{python}
-fs_audio, fs_mpx, fs_rf = 48_000, 240_000, 960_000             # audio, composite/modulator, tuner output (Hz)
+# audio, composite/modulator, tuner output (Hz)
+fs_audio, fs_mpx, fs_rf = 48_000, 240_000, 960_000
 DURATION = 1.5                                                # seconds of capture
 ```
 
@@ -704,11 +814,15 @@ DURATION = 1.5                                                # seconds of captu
 def tone(f, dur, rate, decay=5.0):
     """A plucked-like tone: four harmonics with an exponential decay and a soft attack."""
     t = np.arange(int(dur * rate)) / rate
-    y = sum(a * np.sin(2 * np.pi * k * f * t) for k, a in enumerate((1.0, 0.5, 0.25, 0.12), start=1))
+    y = sum(
+        a * np.sin(2 * np.pi * k * f * t)
+        for k, a in enumerate((1.0, 0.5, 0.25, 0.12), start=1)
+    )
     return y * np.exp(-decay * t) * (1 - np.exp(-300 * t))
 
 def track(notes, step, rate=fs_audio, dur=DURATION, decay=5.0):
-    """Notes given as (frequency in Hz, start in steps): a sequence of tones at a regular step in seconds."""
+    """Notes given as (frequency in Hz, start in steps): a sequence of tones at a
+    regular step in seconds."""
     out = np.zeros(int(dur * rate))
     for f, k in notes:
         y = tone(f, 0.6, rate, decay)
@@ -717,32 +831,71 @@ def track(notes, step, rate=fs_audio, dur=DURATION, decay=5.0):
     return out
 
 def program(name):
-    """The left and right channels of each station's programme, normalised to a peak of 0.9."""
-    scale = {"C4": 261.63, "E4": 329.63, "G4": 392.0, "A3": 220.0, "D4": 293.66, "F3": 174.61, "C3": 130.81, "B3": 246.94, "A4": 440.0}
-    if name == "A":                                            # stereo: a melody on the left, a bass on the right
-        L = track([(scale[n], k) for k, n in enumerate(["C4", "E4", "G4", "E4", "A4", "G4", "E4", "C4"])], 0.18)
+    """The left and right channels of each station's programme, normalised to a peak of
+    0.9."""
+    scale = {
+        "C4": 261.63,
+        "E4": 329.63,
+        "G4": 392.0,
+        "A3": 220.0,
+        "D4": 293.66,
+        "F3": 174.61,
+        "C3": 130.81,
+        "B3": 246.94,
+        "A4": 440.0,
+    }
+    # stereo: a melody on the left, a bass on the right
+    if name == "A":
+        L = track(
+            [
+                (scale[n], k)
+                for k, n in enumerate(["C4", "E4", "G4", "E4", "A4", "G4", "E4", "C4"])
+            ],
+            0.18,
+        )
         R = track([(scale[n], k) for k, n in zip((0, 4), ["C3", "F3"])], 0.36, decay=3.0)
-    elif name == "B":                                          # mono: two alternating tones
-        L = R = track([(scale["A4"] if k % 2 else scale["D4"], k) for k in range(8)], 0.18, decay=7.0)
-    elif name == "C":                                          # stereo: the notes of a chord spread over the channels
+    # mono: two alternating tones
+    elif name == "B":
+        L = R = track(
+            [(scale["A4"] if k % 2 else scale["D4"], k) for k in range(8)],
+            0.18,
+            decay=7.0,
+        )
+    # stereo: the notes of a chord spread over the channels
+    elif name == "C":
         L = track([(scale["C4"], 0), (scale["G4"], 2), (scale["C4"], 4)], 0.3, decay=3.0)
         R = track([(scale["E4"], 1), (scale["B3"], 3), (scale["E4"], 5)], 0.3, decay=3.0)
     else:                                                      # D: mono, a slow descending line
-        L = R = track([(scale[n], k) for k, n in enumerate(["G4", "E4", "D4", "A3"])], 0.35, decay=4.0)
+        L = R = track(
+            [(scale[n], k) for k, n in enumerate(["G4", "E4", "D4", "A3"])],
+            0.35,
+            decay=4.0,
+        )
     peak = max(np.max(np.abs(L)), np.max(np.abs(R)))
     return 0.9 * L / peak, 0.9 * R / peak
 
 PROGRAMS = {name: program(name) for name in "ABCD"}
 for name, (L, R) in PROGRAMS.items():
-    print(f"station {name}: {'stereo' if not np.allclose(L, R) else 'mono  '}  peak {max(np.max(np.abs(L)), np.max(np.abs(R))):.2f}")
+    print(
+        f"station {name}: {'stereo' if not np.allclose(L, R) else 'mono  '}  peak "
+        f"{max(np.max(np.abs(L)), np.max(np.abs(R))):.2f}"
+    )
 assert not np.allclose(*PROGRAMS["A"]) and not np.allclose(*PROGRAMS["C"])
 assert np.allclose(*PROGRAMS["B"]) and np.allclose(*PROGRAMS["D"])
 ```
 
 ::: {.content-visible when-format="html"}
 ```{python}
-Clips({f"Station {name} ({'stereo' if not np.allclose(*PROGRAMS[name]) else 'mono'})": np.column_stack(PROGRAMS[name])
-       for name in "ABCD"}, fs_audio)
+Clips(
+    {
+        f"Station {name} "
+        f"({'stereo' if not np.allclose(*PROGRAMS[name]) else 'mono'})": np.column_stack(
+            PROGRAMS[name]
+        )
+        for name in "ABCD"
+    },
+    fs_audio,
+)
 ```
 :::
 
@@ -756,20 +909,24 @@ to the pilot, which is what lets the receiver reconstruct it.
 
 ```{python}
 def composite(L, R, stereo=True, tau=50e-6):
-    """The composite (MPX) signal at fs_mpx, with peak at most 1, from audio channels at fs_audio."""
+    """The composite (MPX) signal at fs_mpx, with peak at most 1, from audio channels
+    at fs_audio."""
     Lp, Rp = pre_emphasis(L, fs_audio, tau), pre_emphasis(R, fs_audio, tau)
     peak = max(np.max(np.abs(Lp)), np.max(np.abs(Rp)))
-    Lp, Rp = Lp / peak, Rp / peak                              # a limiter: |L|, |R| <= 1 for @prp-composite
+    # a limiter: |L|, |R| <= 1 for @prp-composite
+    Lp, Rp = Lp / peak, Rp / peak
     L5, R5 = signal.resample_poly(Lp, 5, 1), signal.resample_poly(Rp, 5, 1)
     theta = 2 * np.pi * 19_000 * np.arange(len(L5)) / fs_mpx
     if not stereo:
-        return (L5 + R5) / 2                                   # mono station: no pilot, no subcarrier
+        # mono station: no pilot, no subcarrier
+        return (L5 + R5) / 2
     return 0.9 * ((L5 + R5) / 2 + (L5 - R5) / 2 * np.sin(2 * theta)) + 0.1 * np.sin(theta)
 
 MPX = {name: composite(*PROGRAMS[name], stereo=name in "AC") for name in "ABCD"}
 for name, m in MPX.items():
     print(f"station {name}: composite peak {np.max(np.abs(m)):.3f}")
-    assert np.max(np.abs(m)) <= 1.0 + 0.05                      # @prp-composite (the interpolation filter may overshoot)
+    # @prp-composite (the interpolation filter may overshoot)
+    assert np.max(np.abs(m)) <= 1.0 + 0.05
 ```
 
 @fig-mpx shows the composite signal of a stereo station and a mono one. The
@@ -782,7 +939,9 @@ shifted difference signal around 38 kHz.
 fig, ax = plt.subplots(figsize=(7, 3))
 for name, colour in (("A", "C0"), ("B", "C1")):
     f, P = welch_psd(MPX[name], fs_mpx, 8192)
-    ax.plot(f / 1e3, 10 * np.log10(P + 1e-20), color=colour, lw=0.8, label=f"station {name}")
+    ax.plot(
+        f / 1e3, 10 * np.log10(P + 1e-20), color=colour, lw=0.8, label=f"station {name}"
+    )
 ax.set(xlim=(0, 60), ylim=(-130, -30), xlabel="frequency [kHz]", ylabel="PSD [dB]")
 ax.legend(fontsize=8)
 plt.tight_layout()
@@ -795,7 +954,8 @@ pilot_a, pilot_b = band(fa, Pa, 18.5e3, 19.5e3), band(fb, Pb, 18.5e3, 19.5e3)
 diff_a, diff_b = band(fa, Pa, 23e3, 53e3), band(fb, Pb, 23e3, 53e3)
 print(f"pilot power, stereo / mono station: {10 * np.log10(pilot_a / pilot_b):.0f} dB;  "
       f"difference band: {10 * np.log10(diff_a / diff_b):.0f} dB")
-assert pilot_a / pilot_b > 1e3 and diff_a / diff_b > 10        # the mono station has neither
+# the mono station has neither
+assert pilot_a / pilot_b > 1e3 and diff_a / diff_b > 10
 ```
 
 ## Stage 1: the antenna {#sec-sdr-antenna}
@@ -813,24 +973,33 @@ centre of the tuned band is all that remains.
 
 ```{python}
 def fm_modulate(m, rate, deviation=75e3):
-    """Complex envelope of an FM signal: z[n] = exp(j 2 pi k_f sum(m) / rate); unit modulus."""
+    """Complex envelope of an FM signal: z[n] = exp(j 2 pi k_f sum(m) / rate); unit
+    modulus."""
     return np.exp(2j * np.pi * deviation * np.cumsum(m) / rate)
 
 def station_signal(m, offset):
-    """The FM complex envelope of a station, at the tuner's output rate fs_rf and `offset` Hz from the tuner centre."""
+    """The FM complex envelope of a station, at the tuner's output rate fs_rf and
+    `offset` Hz from the tuner centre."""
     z = signal.resample_poly(fm_modulate(m, fs_mpx), fs_rf // fs_mpx, 1)
     return z * np.exp(2j * np.pi * offset * np.arange(len(z)) / fs_rf)
 
-# Carrier offsets from the centre of the tuned band (the tuner is set at 98.3 MHz): 98.0, 98.2, 98.4, 98.6 MHz.
+# Carrier offsets from the centre of the tuned band (the tuner is set at 98.3 MHz): 98.0,
+# 98.2, 98.4, 98.6 MHz.
 STATIONS = {"A": -300e3, "B": -100e3, "C": +100e3, "D": +300e3}
-AMPLITUDE = {"A": 1.0, "B": 0.5, "C": 0.8, "D": 0.12}         # received amplitude: D is a faint, far station
+# received amplitude: D is a faint, far station
+AMPLITUDE = {"A": 1.0, "B": 0.5, "C": 0.8, "D": 0.12}
 signals = {name: station_signal(MPX[name], STATIONS[name]) for name in "ABCD"}
 assert all(len(s) == len(signals["A"]) for s in signals.values())
-ripple = {name: np.std(np.abs(s)[2000:-2000]) for name, s in signals.items()}   # modulus should be 1 (constant envelope)
+# modulus should be 1 (constant envelope)
+ripple = {name: np.std(np.abs(s)[2000:-2000]) for name, s in signals.items()}
 print("standard deviation of the modulus (ripple of the interpolation filter):",
       {name: round(float(r), 4) for name, r in ripple.items()})
-assert all(r < 0.01 for r in ripple.values())                                    # constant, up to a small ripple
-print(f"{len(signals['A'])} complex samples per station ({len(signals['A']) / fs_rf:.2f} s at {fs_rf / 1e3:.0f} kS/s)")
+# constant, up to a small ripple
+assert all(r < 0.01 for r in ripple.values())
+print(
+    f"{len(signals['A'])} complex samples per station ({len(signals['A']) / fs_rf:.2f} s "
+    f"at {fs_rf / 1e3:.0f} kS/s)"
+)
 ```
 
 ### The analog world and the converter
@@ -846,26 +1015,34 @@ the format of the cheap USB dongles.
 
 ```{python}
 def analog_band(rng, cnr_db=35.0, lo_error=2.5e3):
-    """The band as the mixer delivers it, before the converter: the stations plus noise, shifted by the oscillator's error.
+    """The band as the mixer delivers it, before the converter: the stations plus noise,
+    shifted by the oscillator's error.
 
     cnr_db is the carrier-to-noise ratio of the strongest station in its 200 kHz channel."""
     band_sum = sum(AMPLITUDE[name] * signals[name] for name in "ABCD")
     n = len(band_sum)
-    noise_var = AMPLITUDE["A"] ** 2 / (10 ** (cnr_db / 10)) * (fs_rf / 200e3)      # per complex sample
+    # per complex sample
+    noise_var = AMPLITUDE["A"] ** 2 / (10 ** (cnr_db / 10)) * (fs_rf / 200e3)
     noise = np.sqrt(noise_var / 2) * (rng.normal(size=n) + 1j * rng.normal(size=n))
-    return (band_sum + noise) * np.exp(2j * np.pi * lo_error * np.arange(n) / fs_rf)  # the oscillator's error
+    # the oscillator's error
+    return (band_sum + noise) * np.exp(2j * np.pi * lo_error * np.arange(n) / fs_rf)
 
 def quantise_iq(x, bits=8):
-    """The converter: interleaved unsigned bytes I Q I Q ... with an automatic gain control."""
-    full_scale = 3.5 * np.sqrt(np.mean(np.abs(x) ** 2) / 2)                          # automatic gain control
+    """The converter: interleaved unsigned bytes I Q I Q ... with an automatic gain
+    control."""
+    # automatic gain control
+    full_scale = 3.5 * np.sqrt(np.mean(np.abs(x) ** 2) / 2)
     levels = 2 ** bits - 1
-    to_byte = lambda v: np.clip(np.round((v / full_scale + 1) / 2 * levels), 0, levels).astype(np.uint8)
+    to_byte = lambda v: np.clip(
+        np.round((v / full_scale + 1) / 2 * levels), 0, levels
+    ).astype(np.uint8)
     raw = np.empty(2 * len(x), dtype=np.uint8)
     raw[0::2], raw[1::2] = to_byte(x.real), to_byte(x.imag)
     return raw
 
 def capture(rng, cnr_db=35.0, lo_error=2.5e3, bits=8):
-    """What an SDR delivers: unsigned bytes I Q I Q ... of the sum of the stations plus noise."""
+    """What an SDR delivers: unsigned bytes I Q I Q ... of the sum of the stations plus
+    noise."""
     return quantise_iq(analog_band(rng, cnr_db, lo_error), bits)
 ```
 
@@ -873,14 +1050,20 @@ def capture(rng, cnr_db=35.0, lo_error=2.5e3, bits=8):
 def bytes_to_iq(raw, bits=8):
     """Interleaved unsigned bytes back to complex samples in [-1, 1]."""
     levels = 2 ** bits - 1
-    return ((raw[0::2].astype(float) - levels / 2) + 1j * (raw[1::2].astype(float) - levels / 2)) / (levels / 2)
+    return (
+        (raw[0::2].astype(float) - levels / 2)
+        + 1j * (raw[1::2].astype(float) - levels / 2)
+    ) / (levels / 2)
 ```
 
 ```{python}
 raw = capture(np.random.default_rng(88))
 iq = bytes_to_iq(raw)
 clipped = np.mean((raw == 0) | (raw == 255))
-print(f"capture: {len(raw)} bytes = {len(iq)} complex samples; samples at full scale: {100 * clipped:.4f} %")
+print(
+    f"capture: {len(raw)} bytes = {len(iq)} complex samples; samples at full scale: "
+    f"{100 * clipped:.4f} %"
+)
 assert raw.dtype == np.uint8 and len(iq) == len(signals["A"])
 assert clipped < 1e-3
 ```
@@ -901,25 +1084,41 @@ ax.plot(f_cap / 1e3, P_cap, lw=0.7)
 for name, off in STATIONS.items():
     ax.axvline(off / 1e3, color="C3", ls="--", lw=0.6)
     ax.text(off / 1e3, P_cap.max() + 2, name, ha="center", color="C3", fontsize=9)
-ax.set(xlabel="frequency from the tuner centre [kHz]", ylabel="PSD [dB]", ylim=(P_cap.min() - 3, P_cap.max() + 8))
+ax.set(
+    xlabel="frequency from the tuner centre [kHz]",
+    ylabel="PSD [dB]",
+    ylim=(P_cap.min() - 3, P_cap.max() + 8),
+)
 plt.tight_layout()
 plt.show()
 
-floor_mask = (np.abs(f_cap) > 410e3) & (np.abs(f_cap) < 470e3)                 # outside every channel
-floor_lin = np.mean(10 ** (P_cap[floor_mask] / 10))                              # noise density, flat
+# outside every channel
+floor_mask = (np.abs(f_cap) > 410e3) & (np.abs(f_cap) < 470e3)
+# noise density, flat
+floor_lin = np.mean(10 ** (P_cap[floor_mask] / 10))
 df = f_cap[1] - f_cap[0]
 power = {}
 for name, off in STATIONS.items():
-    inside = np.abs(f_cap - off - 2.5e3) < 95e3                                  # the 200 kHz channel, almost
-    power[name] = np.sum(10 ** (P_cap[inside] / 10)) * df - floor_lin * inside.sum() * df   # signal power, noise removed
-print(f"{'station':>8} {'level above the floor':>22} {'power relative to A':>20} {'amplitude chosen':>17}")
+    # the 200 kHz channel, almost
+    inside = np.abs(f_cap - off - 2.5e3) < 95e3
+    # signal power, noise removed
+    power[name] = np.sum(10 ** (P_cap[inside] / 10)) * df - floor_lin * inside.sum() * df
+print(
+    f"{'station':>8} {'level above the floor':>22} {'power relative to A':>20} "
+    f"{'amplitude chosen':>17}"
+)
 for name in "ABCD":
-    above = 10 * np.log10(np.mean(10 ** (P_cap[np.abs(f_cap - STATIONS[name] - 2.5e3) < 80e3] / 10)) / floor_lin)
+    above = 10 * np.log10(
+        np.mean(10 ** (P_cap[np.abs(f_cap - STATIONS[name] - 2.5e3) < 80e3] / 10))
+        / floor_lin
+    )
     ratio = 10 * np.log10(power[name] / power["A"])
     expected = 20 * np.log10(AMPLITUDE[name] / AMPLITUDE["A"])
     print(f"{name:>8} {above:19.1f} dB {ratio:17.1f} dB {expected:14.1f} dB")
-    assert above > 10                                                            # all four stand out of the noise
-    assert abs(ratio - expected) < 1.0                                           # the power is the amplitude squared
+    # all four stand out of the noise
+    assert above > 10
+    # the power is the amplitude squared
+    assert abs(ratio - expected) < 1.0
 ```
 
 The power measured in each channel follows the amplitudes that we chose for the
@@ -949,21 +1148,25 @@ computed in a window that is not centred on the carrier is biased, the estimate 
 repeated three times, each one centring the window on the previous result.
 
 ```{python}
-CHANNELS = np.arange(-300e3, 300e3 + 1, 200e3)                 # the 200 kHz grid, as offsets from the tuner centre
+# the 200 kHz grid, as offsets from the tuner centre
+CHANNELS = np.arange(-300e3, 300e3 + 1, 200e3)
 
 def scan_channels(f, P_db, centres=CHANNELS, half=90e3, margin_db=10.0):
-    """Dial scan on a PSD (in dB). Returns [(carrier offset in Hz, carrier-to-noise ratio in dB), ...]
-    for the channels whose power is at least margin_db above the noise floor."""
+    """Dial scan on a PSD (in dB). Returns [(carrier offset in Hz, carrier-to-noise ratio
+    in dB), ...] for the channels whose power is at least margin_db above the noise floor."""
     P = 10 ** (P_db / 10)
     df = f[1] - f[0]
     n_quiet = int(100e3 / df)
-    floor = np.convolve(P, np.ones(n_quiet) / n_quiet, mode="valid").min()   # noise density: the quietest 100 kHz
+    # noise density: the quietest 100 kHz
+    floor = np.convolve(P, np.ones(n_quiet) / n_quiet, mode="valid").min()
     found = []
     for c in centres:
         window = np.abs(f - c) < half
-        cnr = np.sum(P[window] - floor) * df / (floor * 2 * half)         # signal power / noise power in the window
+        # signal power / noise power in the window
+        cnr = np.sum(P[window] - floor) * df / (floor * 2 * half)
         if 10 * np.log10(max(cnr, 1e-9)) > margin_db:
-            for _ in range(3):                                           # centroid, re-centred three times
+            # centroid, re-centred three times
+            for _ in range(3):
                 window = np.abs(f - c) < half
                 c = np.sum(f[window] * (P[window] - floor)) / np.sum(P[window] - floor)
             found.append((c, 10 * np.log10(cnr)))
@@ -973,11 +1176,19 @@ def scan_channels(f, P_db, centres=CHANNELS, half=90e3, margin_db=10.0):
 ```{python}
 f_cap, P_cap = psd_db(iq, fs_rf)
 found = scan_channels(f_cap, P_cap)
-true_carriers = {name: STATIONS[name] + 2.5e3 for name in "ABCD"}      # where the stations really are (tuner error included)
-print(f"{'station':>8} {'estimated carrier':>18} {'true carrier':>14} {'error':>8} {'CNR in 180 kHz':>15}")
+# where the stations really are (tuner error included)
+true_carriers = {name: STATIONS[name] + 2.5e3 for name in "ABCD"}
+print(
+    f"{'station':>8} {'estimated carrier':>18} {'true carrier':>14} {'error':>8} "
+    f"{'CNR in 180 kHz':>15}"
+)
 for (c, cnr), name in zip(found, "ABCD"):
-    print(f"{name:>8} {c / 1e3:15.2f} kHz {true_carriers[name] / 1e3:11.2f} kHz {c - true_carriers[name]:5.0f} Hz {cnr:12.1f} dB")
-assert len(found) == 4                                                  # the four stations, and no other channel
+    print(
+        f"{name:>8} {c / 1e3:15.2f} kHz {true_carriers[name] / 1e3:11.2f} kHz "
+        f"{c - true_carriers[name]:5.0f} Hz {cnr:12.1f} dB"
+    )
+# the four stations, and no other channel
+assert len(found) == 4
 assert all(abs(c - true_carriers[name]) < 300 for (c, _), name in zip(found, "ABCD"))
 tuner_error = np.mean([c - STATIONS[name] for (c, _), name in zip(found, "ABCD")])
 print(f"the receiver has measured the tuner's error: {tuner_error:.0f} Hz")
@@ -1024,8 +1235,11 @@ carriers = [c for c, _ in found]
 for name, c in zip("ABCD", carriers):
     f_t, P_t = psd_db(tune(iq, c, fs_rf), fs_rf)
     cen = centroid(f_t, P_t, 0.0)
-    print(f"station {name}: after tuning, the centroid of its channel is at {cen:7.1f} Hz")
-    assert abs(cen) < 600                                       # the station is now at zero frequency
+    print(
+        f"station {name}: after tuning, the centroid of its channel is at {cen:7.1f} Hz"
+    )
+    # the station is now at zero frequency
+    assert abs(cen) < 600
 ```
 
 ## Stage 4: selecting the channel {#sec-sdr-channel}
@@ -1057,13 +1271,18 @@ input samples, and not four.
 
 ```{python}
 def channel_filter(passband=90e3, stopband=110e3, atten=60.0, rate=fs_rf):
-    """Kaiser-window low-pass FIR with the given band edges (Hz) and stopband attenuation (dB)."""
+    """Kaiser-window low-pass FIR with the given band edges (Hz) and stopband
+    attenuation (dB)."""
     n_taps, beta = signal.kaiserord(atten, (stopband - passband) / (rate / 2))
-    n_taps += 1 - n_taps % 2                                      # odd length: integer delay
-    return signal.firwin(n_taps, (passband + stopband) / 2, window=("kaiser", beta), fs=rate)
+    # odd length: integer delay
+    n_taps += 1 - n_taps % 2
+    return signal.firwin(
+        n_taps, (passband + stopband) / 2, window=("kaiser", beta), fs=rate
+    )
 
 def select_channel(x, f_offset, h, down=4):
-    """Tune to f_offset, filter with h and decimate by `down` (polyphase), compensating the filter's delay."""
+    """Tune to f_offset, filter with h and decimate by `down` (polyphase), compensating
+    the filter's delay."""
     y = signal.upfirdn(h, tune(x, f_offset, fs_rf), up=1, down=down)
     return y[(len(h) - 1) // 2 // down:]
 
@@ -1075,24 +1294,36 @@ h_ch = channel_filter()
 #| fig-cap: "The channel filter (red) over the spectrum of the capture tuned to station A (blue). It passes the station (|f| < 90 kHz) and removes the neighbours, which start at 110 kHz, by more than 60 dB. Right: after decimation by 4 with the filter the spectrum is clean (blue); without it, by keeping every fourth sample, the neighbours fold on top of the station (orange)."
 w_h, H_h = signal.freqz(h_ch, worN=8192, fs=fs_rf)
 stop = w_h >= 110e3
-print(f"channel filter: {len(h_ch)} taps; attenuation beyond 110 kHz: {-20 * np.log10(np.abs(H_h[stop]).max()):.1f} dB; "
-      f"passband ripple: {np.abs(20 * np.log10(np.abs(H_h[w_h <= 90e3]))).max():.3f} dB")
+print(
+    f"channel filter: {len(h_ch)} taps; attenuation beyond 110 kHz: "
+    f"{-20 * np.log10(np.abs(H_h[stop]).max()):.1f} dB; "
+    f"passband ripple: {np.abs(20 * np.log10(np.abs(H_h[w_h <= 90e3]))).max():.3f} dB"
+)
 assert -20 * np.log10(np.abs(H_h[stop]).max()) >= 59.5
 assert np.abs(20 * np.log10(np.abs(H_h[w_h <= 90e3]))).max() < 0.05
-assert (len(h_ch) - 1) // 2 % 4 == 0                            # the delay is a whole number of output samples
+# the delay is a whole number of output samples
+assert (len(h_ch) - 1) // 2 % 4 == 0
 
 tuned_A = tune(iq, carriers[0], fs_rf)
 f_a, P_a = psd_db(tuned_A, fs_rf)
 x_sel = select_channel(iq, carriers[0], h_ch)                    # filtered, 240 kS/s
-x_naive = tuned_A[::4]                                          # every fourth sample, no filter
+# every fourth sample, no filter
+x_naive = tuned_A[::4]
 f_s, P_s = psd_db(x_sel, fs_mpx, nperseg=1024)
 f_n, P_n = psd_db(x_naive, fs_mpx, nperseg=1024)
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3), gridspec_kw={"width_ratios": [1.3, 1]})
+fig, (ax1, ax2) = plt.subplots(
+    1, 2, figsize=(7.4, 3), gridspec_kw={"width_ratios": [1.3, 1]}
+)
 ax1.plot(f_a / 1e3, P_a, lw=0.6)
 ax1.plot(w_h / 1e3, 20 * np.log10(np.abs(H_h) + 1e-9) + P_a.max() - 10, "C3", lw=0.9)
 ax1.plot(-w_h / 1e3, 20 * np.log10(np.abs(H_h) + 1e-9) + P_a.max() - 10, "C3", lw=0.9)
-ax1.set(xlabel="frequency [kHz]", ylabel="PSD [dB]", title="960 kS/s: tuned, with the filter", ylim=(P_a.min() - 3, P_a.max() + 5))
+ax1.set(
+    xlabel="frequency [kHz]",
+    ylabel="PSD [dB]",
+    title="960 kS/s: tuned, with the filter",
+    ylim=(P_a.min() - 3, P_a.max() + 5),
+)
 ax2.plot(f_n / 1e3, P_n, color="C1", lw=0.7, label="no filter")
 ax2.plot(f_s / 1e3, P_s, color="C0", lw=0.9, label="with the filter")
 ax2.set(xlabel="frequency [kHz]", title="240 kS/s", ylim=(P_s.min() - 3, P_n.max() + 5))
@@ -1110,11 +1341,17 @@ from all the others. We do the same for the naive decimation.
 
 ```{python}
 def station_in_air(name):
-    """The (noise-free) contribution of one station to the capture, as the antenna would deliver it."""
-    return AMPLITUDE[name] * signals[name] * np.exp(2j * np.pi * 2.5e3 * np.arange(len(signals[name])) / fs_rf)
+    """The (noise-free) contribution of one station to the capture, as the antenna
+    would deliver it."""
+    return (
+        AMPLITUDE[name]
+        * signals[name]
+        * np.exp(2j * np.pi * 2.5e3 * np.arange(len(signals[name])) / fs_rf)
+    )
 
 def adjacent_channel_ratio_db(wanted, method):
-    """Power of the wanted station over the power of the others at the output of `method`, in dB."""
+    """Power of the wanted station over the power of the others at the output of
+    `method`, in dB."""
     carrier = true_carriers[wanted]
     own = method(station_in_air(wanted), carrier)
     others = sum(method(station_in_air(n), carrier) for n in "ABCD" if n != wanted)
@@ -1125,10 +1362,14 @@ with_filter = lambda x, c: select_channel(x, c, h_ch)
 without_filter = lambda x, c: tune(x, c, fs_rf)[::4]
 print(f"{'station':>8} {'with the filter':>17} {'every 4th sample':>18}")
 for name in "AC":
-    r_f, r_n = adjacent_channel_ratio_db(name, with_filter), adjacent_channel_ratio_db(name, without_filter)
+    r_f, r_n = adjacent_channel_ratio_db(name, with_filter), adjacent_channel_ratio_db(
+        name, without_filter
+    )
     print(f"{name:>8} {r_f:14.1f} dB {r_n:15.1f} dB")
-    assert r_f > 55                                              # the neighbours are suppressed ...
-    assert r_n < 10                                              # ... and, without the filter, they are as strong as the station
+    # the neighbours are suppressed ...
+    assert r_f > 55
+    # ... and, without the filter, they are as strong as the station
+    assert r_n < 10
 ```
 
 With the filter, the neighbours *all together* are more than 55 dB below the station.
@@ -1148,18 +1389,24 @@ simplest **automatic frequency control**.
 
 ```{python}
 def demodulate(x, rate=fs_mpx, deviation=75e3):
-    """FM demodulation: the discriminator output in units of the deviation, and its mean (the residual offset in Hz)."""
+    """FM demodulation: the discriminator output in units of the deviation, and its
+    mean (the residual offset in Hz)."""
     m = discriminator(x, rate) / deviation
     return m - np.mean(m), np.mean(m) * deviation
 ```
 
 ```{python}
 m_hat, residual = demodulate(x_sel)
-print(f"residual frequency error after the tuning of Stage 2: {residual:.1f} Hz (the offset to start with: 2500 Hz)")
+print(
+    f"residual frequency error after the tuning of Stage 2: {residual:.1f} Hz (the "
+    f"offset "
+    f"to start with: 2500 Hz)"
+)
 assert abs(residual) < 100
 
 def align_lag(est, ref, max_lag=2000):
-    """The delay of est with respect to ref in samples, from the peak of their cross-correlation (@sec-signals-as-vectors)."""
+    """Delay of est with respect to ref, in samples, from the peak of their
+    cross-correlation (@sec-signals-as-vectors)."""
     n = min(len(est), len(ref))
     X = np.fft.rfft(est[:n] - np.mean(est[:n]), 2 * n)
     Y = np.fft.rfft(ref[:n] - np.mean(ref[:n]), 2 * n)
@@ -1168,7 +1415,8 @@ def align_lag(est, ref, max_lag=2000):
     return int(np.argmax(np.abs(cc))) - max_lag
 
 def fit_snr_db(est, ref, skip=0, lag=None):
-    """SNR of est against ref, after aligning them and scaling ref by the least-squares gain."""
+    """SNR of est against ref, after aligning them and scaling ref by the least-squares
+    gain."""
     lag = align_lag(est, ref) if lag is None else lag
     if lag >= 0:
         est = est[lag:]
@@ -1180,8 +1428,12 @@ def fit_snr_db(est, ref, skip=0, lag=None):
     return 10 * np.log10(np.sum((g * r) ** 2) / np.sum((e - g * r) ** 2)), lag, g
 
 snr_c, lag_c, gain_c = fit_snr_db(m_hat, MPX["A"], skip=2000)
-print(f"composite signal of station A: SNR {snr_c:.1f} dB against what the station sent (delay {lag_c} samples, gain {gain_c:.3f})")
-assert snr_c > 20 and abs(gain_c - 1) < 0.01                      # the gain is 1: the deviation was recovered correctly
+print(
+    f"composite signal of station A: SNR {snr_c:.1f} dB against what the station sent "
+    f"(delay {lag_c} samples, gain {gain_c:.3f})"
+)
+# the gain is 1: the deviation was recovered correctly
+assert snr_c > 20 and abs(gain_c - 1) < 0.01
 ```
 
 @fig-composite-rx shows the spectrum of the demodulated composite signal of a stereo station
@@ -1195,7 +1447,9 @@ fig, ax = plt.subplots(figsize=(7, 3))
 m_hat_B, _ = demodulate(select_channel(iq, carriers[1], h_ch))
 for name, m_rx, colour in (("A", m_hat, "C0"), ("B", m_hat_B, "C1")):
     f, P = welch_psd(m_rx, fs_mpx, 8192)
-    ax.plot(f / 1e3, 10 * np.log10(P + 1e-20), color=colour, lw=0.8, label=f"station {name}")
+    ax.plot(
+        f / 1e3, 10 * np.log10(P + 1e-20), color=colour, lw=0.8, label=f"station {name}"
+    )
 ax.set(xlim=(0, 110), ylim=(-100, -20), xlabel="frequency [kHz]", ylabel="PSD [dB]")
 ax.legend(fontsize=8)
 plt.tight_layout()
@@ -1218,7 +1472,8 @@ def mono_baseband(m):
     return np.convolve(m, LOWPASS_15K, mode="same") / 0.9
 
 def to_audio_rate(x):
-    """From 240 kHz to 48 kHz: keep every fifth sample (the 15 kHz low-pass of the decoder has already filtered)."""
+    """From 240 kHz to 48 kHz: keep every fifth sample (the 15 kHz low-pass of the
+    decoder has already filtered)."""
     return x[::5]
 ```
 
@@ -1261,7 +1516,10 @@ def pilot_level_db(m, rate=fs_mpx):
 levels = {}
 for name, c in zip("ABCD", carriers):
     levels[name] = pilot_level_db(demodulate(select_channel(iq, c, h_ch))[0])
-    print(f"station {name}: pilot {levels[name]:5.1f} dB above its surroundings -> {'stereo' if levels[name] > 15 else 'mono'}")
+    print(
+        f"station {name}: pilot {levels[name]:5.1f} dB above its surroundings -> "
+        f"{'stereo' if levels[name] > 15 else 'mono'}"
+    )
 assert levels["A"] > 15 and levels["C"] > 15 and levels["B"] < 6 and levels["D"] < 6
 ```
 
@@ -1301,7 +1559,8 @@ $k_p = 2\zeta\omega_n/K_d$, $k_i = \omega_n^2/K_d$.
 
 ```{python}
 def pilot_pll(p, rate=fs_mpx, f0=19e3, bandwidth=50.0, zeta=0.707):
-    """Second-order phase-locked loop on a real pilot p = A sin(theta). Returns theta_hat[n], e[n], s[n]."""
+    """Second-order phase-locked loop on a real pilot p = A sin(theta). Returns
+    theta_hat[n], e[n], s[n]."""
     omega_n = 2 * np.pi * bandwidth / rate
     amplitude = np.sqrt(2 * np.mean(p ** 2))
     k_d = amplitude / 2
@@ -1318,8 +1577,11 @@ def pilot_pll(p, rate=fs_mpx, f0=19e3, bandwidth=50.0, zeta=0.707):
     return th, err, freq
 
 def extract_pilot(m, rate=fs_mpx):
-    """The pilot: a band-pass FIR filter around 19 kHz (zero delay: the convolution is centred)."""
-    return np.convolve(m, signal.firwin(401, [18.5e3, 19.5e3], pass_zero=False, fs=rate), mode="same")
+    """The pilot: a band-pass FIR filter around 19 kHz (zero delay: the convolution is
+    centred)."""
+    return np.convolve(
+        m, signal.firwin(401, [18.5e3, 19.5e3], pass_zero=False, fs=rate), mode="same"
+    )
 ```
 
 ```{python}
@@ -1328,7 +1590,8 @@ def extract_pilot(m, rate=fs_mpx):
 pilot_A = extract_pilot(m_hat)
 theta_A, err_A, freq_A = pilot_pll(pilot_A)
 t_ms = np.arange(len(err_A)) / fs_mpx * 1e3
-avg = np.convolve(err_A, np.ones(240) / 240, mode="same")                         # 1 ms average
+# 1 ms average
+avg = np.convolve(err_A, np.ones(240) / 240, mode="same")
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7, 3.8), sharex=True)
 ax1.plot(t_ms[:6000], err_A[:6000], lw=0.4, label="$e[n]$")
 ax1.plot(t_ms[:6000], avg[:6000], lw=1.2, label="1 ms average")
@@ -1338,9 +1601,14 @@ ax2.set(xlabel="time [ms]", ylabel="learned offset [Hz]")
 plt.tight_layout()
 plt.show()
 
-locked = np.abs(avg[24000:]).max()                                                 # after 0.1 s
-print(f"phase detector, averaged over 1 ms, after 0.1 s: at most {locked:.2e}  (pilot amplitude {np.sqrt(2 * np.mean(pilot_A ** 2)):.3f})")
-assert locked < 0.1 * np.sqrt(2 * np.mean(pilot_A ** 2)) / 2          # a tenth of the detector's full range
+# after 0.1 s
+locked = np.abs(avg[24000:]).max()
+print(
+    f"phase detector, averaged over 1 ms, after 0.1 s: at most {locked:.2e}  (pilot "
+    f"amplitude {np.sqrt(2 * np.mean(pilot_A ** 2)):.3f})"
+)
+# a tenth of the detector's full range
+assert locked < 0.1 * np.sqrt(2 * np.mean(pilot_A ** 2)) / 2
 ```
 
 ### Decoding the difference signal
@@ -1382,7 +1650,8 @@ received left channel to the transmitted $L$ and $R$ by least squares
 
 ```{python}
 def stereo_decode(m, theta, phase_error=0.0):
-    """Mono sum M and difference D (both scaled back by the 0.9 of the composite) from the composite m and the pilot phase."""
+    """Mono sum M and difference D (both scaled back by the 0.9 of the composite) from
+    the composite m and the pilot phase."""
     subcarrier = np.sin(2 * theta + phase_error)
     M = mono_baseband(m)
     D = np.convolve(2 * m * subcarrier, LOWPASS_15K, mode="same") / 0.9
@@ -1391,14 +1660,19 @@ def stereo_decode(m, theta, phase_error=0.0):
 
 ```{python}
 def separation_db(left, ref_L, ref_R, skip=7200):
-    """Least-squares fit of the received channel on [L, R]; returns (crosstalk as a ratio in dB, SNR in dB)."""
+    """Least-squares fit of the received channel on [L, R]; returns (crosstalk as a
+    ratio in dB, SNR in dB)."""
     lag = align_lag(left, ref_L)
-    e, rl, rr = (left[lag:], ref_L, ref_R) if lag >= 0 else (left, ref_L[-lag:], ref_R[-lag:])
+    e, rl, rr = (
+        (left[lag:], ref_L, ref_R) if lag >= 0 else (left, ref_L[-lag:], ref_R[-lag:])
+    )
     n = min(len(e), len(rl))
     A = np.column_stack([rl[skip:n], rr[skip:n]])
     coef, *_ = np.linalg.lstsq(A, e[skip:n], rcond=None)
     residual = e[skip:n] - A @ coef
-    return 20 * np.log10(abs(coef[0] / coef[1])), 10 * np.log10(np.sum((A @ coef) ** 2) / np.sum(residual ** 2))
+    return 20 * np.log10(abs(coef[0] / coef[1])), 10 * np.log10(
+        np.sum((A @ coef) ** 2) / np.sum(residual**2)
+    )
 
 L_ref, R_ref = PROGRAMS["A"]
 print(f"{'phase error':>12} {'separation':>11} {'tan^2(e/2)':>11}")
@@ -1412,7 +1686,8 @@ for deg in (0, 15, 30, 60):
     if deg:
         assert abs(sep - theory) < 1.0                              # @prp-stereo-phase
     else:
-        assert sep > 40                                             # the loop's own phase error is tiny
+        # the loop's own phase error is tiny
+        assert sep > 40
 ```
 
 The measured separation follows $\tan^2(\varepsilon/2)$ to within a decibel, and with the
@@ -1432,7 +1707,8 @@ bytes, which is the receiver.
 
 ```{python}
 def receive_station(x, carrier, h=h_ch, tau=50e-6):
-    """One station from the capture x (complex, 960 kS/s): stereo audio at 48 kHz and measurements."""
+    """One station from the capture x (complex, 960 kS/s): stereo audio at 48 kHz and
+    measurements."""
     m, residual = demodulate(select_channel(x, carrier, h))
     stereo_level = pilot_level_db(m)
     is_stereo = stereo_level > 15
@@ -1445,10 +1721,17 @@ def receive_station(x, carrier, h=h_ch, tau=50e-6):
         L = R = M
     audio = np.column_stack([de_emphasis(to_audio_rate(channel), fs_audio, tau)
                              for channel in (L, R)])
-    return {"audio": audio, "stereo": bool(is_stereo), "pilot_db": stereo_level, "offset": carrier, "residual_hz": residual}
+    return {
+        "audio": audio,
+        "stereo": bool(is_stereo),
+        "pilot_db": stereo_level,
+        "offset": carrier,
+        "residual_hz": residual,
+    }
 
 def to_receiver_rate(x, rate):
-    """Remove the DC offset of the tuner and, if the capture was made at another rate, resample it to fs_rf."""
+    """Remove the DC offset of the tuner and, if the capture was made at another rate,
+    resample it to fs_rf."""
     x = x - np.mean(x)
     if rate != fs_rf:
         ratio = Fraction(fs_rf, int(rate)).limit_denominator(1000)
@@ -1456,10 +1739,10 @@ def to_receiver_rate(x, rate):
     return x
 
 def fm_receiver(raw_bytes, rate=fs_rf, centres=CHANNELS, carriers=None, tau=50e-6):
-    """Decode unsigned I/Q bytes and return the measurements and stereo audio of each station.
+    """Decode unsigned I/Q bytes and return the measurements and stereo audio of each
+    station.
 
-    Carrier offsets in Hz can be given explicitly. Otherwise scan the supplied grid.
-    """
+    Carrier offsets in Hz can be given explicitly. Otherwise scan the supplied grid."""
     x = to_receiver_rate(bytes_to_iq(raw_bytes), rate)
     if carriers is not None:
         return [receive_station(x, carrier, tau=tau) for carrier in carriers]
@@ -1470,17 +1753,24 @@ def fm_receiver(raw_bytes, rate=fs_rf, centres=CHANNELS, carriers=None, tau=50e-
 
 ```{python}
 stations_rx = fm_receiver(raw)
-print(f"{'station':>8} {'carrier':>11} {'CNR':>8} {'type':>7} {'audio SNR L':>12} {'audio SNR R':>12}")
+print(
+    f"{'station':>8} {'carrier':>11} {'CNR':>8} {'type':>7} {'audio SNR L':>12} "
+    f"{'audio SNR R':>12}"
+)
 scores = {}
 for name, st in zip("ABCD", stations_rx):
     L_ref, R_ref = PROGRAMS[name]
     snr_L = fit_snr_db(st["audio"][:, 0], L_ref, skip=7200)[0]
     snr_R = fit_snr_db(st["audio"][:, 1], R_ref, skip=7200)[0]
     scores[name] = (snr_L, snr_R)
-    print(f"{name:>8} {st['offset'] / 1e3:8.1f} kHz {st['cnr_db']:5.1f} dB {'stereo' if st['stereo'] else 'mono':>7} {snr_L:9.1f} dB {snr_R:9.1f} dB")
+    print(
+        f"{name:>8} {st['offset'] / 1e3:8.1f} kHz {st['cnr_db']:5.1f} dB "
+        f"{'stereo' if st['stereo'] else 'mono':>7} {snr_L:9.1f} dB {snr_R:9.1f} dB"
+    )
 assert [st["stereo"] for st in stations_rx] == [True, False, True, False]
 assert min(scores["A"]) > 20 and min(scores["C"]) > 20 and min(scores["B"]) > 20
-assert min(scores["D"]) > 8                                        # the faint station is noisy, but there
+# the faint station is noisy, but there
+assert min(scores["D"]) > 8
 ```
 
 The receiver recognises that A and C are stereo and B and D mono. The table
@@ -1514,9 +1804,16 @@ plt.show()
 
 ::: {.content-visible when-format="html"}
 ```{python}
-Clips({f"What station {name} sent": np.column_stack(PROGRAMS[name]) for name in "AD"}
-      | {f"What the receiver heard of station {name}": st["audio"] / np.max(np.abs(st["audio"]))
-         for name, st in zip("ABCD", stations_rx) if name in "AD"}, fs_audio)
+Clips(
+    {f"What station {name} sent": np.column_stack(PROGRAMS[name]) for name in "AD"}
+    | {
+        f"What the receiver heard of station {name}": st["audio"]
+        / np.max(np.abs(st["audio"]))
+        for name, st in zip("ABCD", stations_rx)
+        if name in "AD"
+    },
+    fs_audio,
+)
 ```
 
 Listen to the received station D: it is the faint one, and you can hear the noise
@@ -1566,13 +1863,17 @@ carrier-to-noise ratio is measured in the 240 kHz bandwidth of the simulation.
 #| label: fig-fm-threshold
 #| fig-cap: "Output signal-to-noise ratio of an FM discriminator against the carrier-to-noise ratio (in 240 kHz), for a 1 kHz tone with a deviation of 75 kHz. Dots: simulation. Dashed line: the first-order formula $3\\beta^2P_m\\,\\mathrm{CNR}_W$. Above about 12 dB the audio improves 1 dB for each dB of carrier; below it the noise creates clicks and the quality collapses (the threshold of FM)."
 def fm_tone_snr_db(cnr_db, rng, deviation=75e3, W=15e3, rate=fs_mpx, cycles=999):
-    """Output SNR of the discriminator for a 1 kHz tone, at a carrier-to-noise ratio (in `rate` Hz) of cnr_db."""
-    n = 240 * cycles                                              # output samples: a whole number of cycles of the 1 kHz tone
+    """Output SNR of the discriminator for a 1 kHz tone, at a carrier-to-noise ratio
+    (in `rate` Hz) of cnr_db."""
+    # output samples: a whole number of cycles of the 1 kHz tone
+    n = 240 * cycles
     t = np.arange(n + 1) / rate
     z = np.exp(2j * np.pi * deviation * np.cumsum(np.cos(2 * np.pi * 1e3 * t)) / rate)
-    sigma2 = 10 ** (-cnr_db / 10)                                 # carrier power 1; noise power in `rate` Hz
+    # carrier power 1; noise power in `rate` Hz
+    sigma2 = 10 ** (-cnr_db / 10)
     z = z + np.sqrt(sigma2 / 2) * (rng.normal(size=n + 1) + 1j * rng.normal(size=n + 1))
-    F = np.fft.rfft(discriminator(z, rate)) / n                   # the discriminator gives n samples
+    # the discriminator gives n samples
+    F = np.fft.rfft(discriminator(z, rate)) / n
     freqs = np.fft.rfftfreq(n, 1 / rate)
     signal_power = 2 * np.abs(F[cycles]) ** 2
     noise_power = np.sum(2 * np.abs(F[freqs <= W]) ** 2) - signal_power
@@ -1580,15 +1881,19 @@ def fm_tone_snr_db(cnr_db, rng, deviation=75e3, W=15e3, rate=fs_mpx, cycles=999)
 
 beta_b, Pm = 75e3 / 15e3, 0.5
 cnr_grid = np.arange(0, 41, 2.0)
-measured = np.array([fm_tone_snr_db(c, np.random.default_rng(int(c) + 1)) for c in cnr_grid])
+measured = np.array(
+    [fm_tone_snr_db(c, np.random.default_rng(int(c) + 1)) for c in cnr_grid]
+)
 theory = 10 * np.log10(3 * beta_b ** 2 * Pm) + cnr_grid + 10 * np.log10(fs_mpx / 15e3)
 print(f"{'CNR [dB]':>9} {'measured':>10} {'theory':>8}")
 for c, m_, t_ in zip(cnr_grid[::2], measured[::2], theory[::2]):
     print(f"{c:9.0f} {m_:8.1f} dB {t_:6.1f} dB")
 above = cnr_grid >= 14
-assert np.max(np.abs(measured[above] - theory[above])) < 0.7          # the first-order formula is right above the threshold
+# the first-order formula is right above the threshold
+assert np.max(np.abs(measured[above] - theory[above])) < 0.7
 below = cnr_grid <= 6
-assert np.all(theory[below] - measured[below] > 5)                    # and the audio collapses below it
+# and the audio collapses below it
+assert np.all(theory[below] - measured[below] > 5)
 threshold = cnr_grid[np.argmax(measured - theory > -1.0)]
 print(f"threshold (the first point within 1 dB of the formula): CNR = {threshold:.0f} dB")
 assert 6 <= threshold <= 14
@@ -1623,7 +1928,8 @@ import io, base64, wave
 import numpy as np
 
 rng = np.random.default_rng(1)
-fs, dev, n = 48_000, 12_000, 48_000                         # 48 kHz so that it can be played directly
+# 48 kHz so that it can be played directly
+fs, dev, n = 48_000, 12_000, 48_000
 t = np.arange(n) / fs
 z = np.exp(2j * np.pi * dev * np.cumsum(0.8 * np.cos(2 * np.pi * 1000 * t)) / fs)
 
@@ -1631,7 +1937,10 @@ def player(x, label):
     pcm = np.round(np.clip(x / 12_000, -1, 1) * 32767).astype("<i2")
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(fs); w.writeframes(pcm.tobytes())
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(fs)
+        w.writeframes(pcm.tobytes())
     b64 = base64.b64encode(buf.getvalue()).decode()
     return f'<div>{label}<br><audio controls src="data:audio/wav;base64,{b64}"></audio></div>'
 
@@ -1639,7 +1948,9 @@ class Players:
     def __init__(self, cnrs):
         self.html = ""
         for cnr in cnrs:
-            noise = np.sqrt(10 ** (-cnr / 10) / 2) * (rng.normal(size=n) + 1j * rng.normal(size=n))
+            noise = np.sqrt(10 ** (-cnr / 10) / 2) * (
+                rng.normal(size=n) + 1j * rng.normal(size=n)
+            )
             r = z + noise
             f = np.angle(r[1:] * np.conj(r[:-1])) * fs / (2 * np.pi)
             self.html += player(f, f"carrier-to-noise ratio {cnr} dB")
@@ -1666,23 +1977,33 @@ $$
 ```{python}
 rng_n = np.random.default_rng(3)
 n_n = fs_mpx                                                   # one second
-sigma2 = 10 ** (-30 / 10)                                      # carrier 30 dB over the noise: first order is valid
+# carrier 30 dB over the noise: first order is valid
+sigma2 = 10 ** (-30 / 10)
 w_n = np.sqrt(sigma2 / 2) * (rng_n.normal(size=n_n) + 1j * rng_n.normal(size=n_n))
-noise_only = discriminator(1.0 + w_n, fs_mpx)                  # the carrier alone, plus noise
+# the carrier alone, plus noise
+noise_only = discriminator(1.0 + w_n, fs_mpx)
 f_nz, P_nz = welch_psd(noise_only, fs_mpx, 4096)
 band = (f_nz > 5e3) & (f_nz < 40e3)
 slope = np.polyfit(np.log10(f_nz[band]), np.log10(P_nz[band]), 1)[0]
-print(f"slope of the noise spectrum between 5 and 40 kHz: {slope:.2f} (the formula says 2)")
+print(
+    f"slope of the noise spectrum between 5 and 40 kHz: {slope:.2f} (the formula says 2)"
+)
 assert 1.8 < slope < 2.1
 
-audio_noise = to_audio_rate(np.convolve(noise_only, LOWPASS_15K, mode="same"))        # the noise in the audio band, 48 kHz
+# the noise in the audio band, 48 kHz
+audio_noise = to_audio_rate(np.convolve(noise_only, LOWPASS_15K, mode="same"))
 a_de = np.exp(-1 / (50e-6 * fs_audio))
 with_de = de_emphasis(audio_noise, fs_audio)
-measured_gain = 10 * np.log10(np.var(audio_noise[1000:-1000]) / np.var(with_de[1000:-1000]))
+measured_gain = 10 * np.log10(
+    np.var(audio_noise[1000:-1000]) / np.var(with_de[1000:-1000])
+)
 ff = np.linspace(0, 15e3, 20001)
 H2 = np.abs((1 - a_de) / (1 - a_de * np.exp(-2j * np.pi * ff / fs_audio))) ** 2
 predicted_gain = 10 * np.log10(np.sum(ff ** 2) / np.sum(ff ** 2 * H2))
-print(f"noise reduction by the de-emphasis: measured {measured_gain:.2f} dB, predicted {predicted_gain:.2f} dB")
+print(
+    f"noise reduction by the de-emphasis: measured {measured_gain:.2f} dB, predicted "
+    f"{predicted_gain:.2f} dB"
+)
 assert abs(measured_gain - predicted_gain) < 0.7
 ```
 
@@ -1705,12 +2026,17 @@ $$
 $$
 
 ```{python}
-subcarrier_ideal = np.sin(2 * 2 * np.pi * 19e3 * np.arange(len(noise_only)) / fs_mpx)   # any phase: the noise is stationary
+# any phase: the noise is stationary
+subcarrier_ideal = np.sin(2 * 2 * np.pi * 19e3 * np.arange(len(noise_only)) / fs_mpx)
 M_n = np.convolve(noise_only, LOWPASS_15K, mode="same") / 0.9
 D_n = np.convolve(2 * noise_only * subcarrier_ideal, LOWPASS_15K, mode="same") / 0.9
 penalty = 10 * np.log10(np.var((M_n + D_n)[2000:-2000]) / np.var(M_n[2000:-2000]))
 predicted = 10 * np.log10(1 + (53 ** 3 - 23 ** 3) / 15 ** 3)
-print(f"noise of the stereo channel over the mono one: measured {penalty:.1f} dB, predicted {predicted:.1f} dB")
+print(
+    f"noise of the stereo channel over the mono one: measured {penalty:.1f} dB, "
+    f"predicted "
+    f"{predicted:.1f} dB"
+)
 assert abs(penalty - predicted) < 1.5
 ```
 
@@ -1730,14 +2056,19 @@ distorts the station more. We measure the distortion with a single station and n
 noise, passed through three channel filters of different width.
 
 ```{python}
-x_A = station_in_air("A")                                       # station A alone, without noise or neighbours
+# station A alone, without noise or neighbours
+x_A = station_in_air("A")
 print(f"{'passband / stopband of the channel filter':>44} {'audio SNR':>10}")
 snr_by_width = {}
 for passband, stopband in ((90e3, 110e3), (110e3, 130e3), (140e3, 170e3)):
     st = receive_station(x_A, true_carriers["A"], channel_filter(passband, stopband))
     snr_by_width[passband] = fit_snr_db(st["audio"][:, 0], PROGRAMS["A"][0], skip=7200)[0]
-    print(f"{passband / 1e3:21.0f} kHz / {stopband / 1e3:4.0f} kHz {snr_by_width[passband]:17.1f} dB")
-assert snr_by_width[140e3] > snr_by_width[90e3] + 8              # a wider channel, a more faithful audio
+    print(
+        f"{passband / 1e3:21.0f} kHz / {stopband / 1e3:4.0f} kHz "
+        f"{snr_by_width[passband]:17.1f} dB"
+    )
+# a wider channel, a more faithful audio
+assert snr_by_width[140e3] > snr_by_width[90e3] + 8
 ```
 
 With a channel of 90 kHz on each side the audio has the quality that we have been
@@ -1839,7 +2170,8 @@ nothing; replacing the file by a real recording is then all that is left to do.
 
 ```{python}
 file_like = io.BytesIO()
-file_like.write(raw.tobytes())                                  # "save the capture to a file" ...
+# "save the capture to a file" ...
+file_like.write(raw.tobytes())
 reloaded = np.frombuffer(file_like.getvalue(), dtype=np.uint8)  # ... "and read it back"
 assert np.array_equal(reloaded, raw)
 again = fm_receiver(reloaded)
@@ -1861,21 +2193,37 @@ carrier of station C and samples at 1.024 MS/s.
 
 ```{python}
 rate_dongle = 1_024_000
-x_sky = analog_band(np.random.default_rng(88))                                   # the same sky as before
-x_retuned = x_sky * np.exp(-2j * np.pi * STATIONS["C"] * np.arange(len(x_sky)) / fs_rf)   # tuner centre moved to C
-x_dongle = signal.resample_poly(x_retuned, 16, 15)                               # the converter runs at 1.024 MS/s
+# the same sky as before
+x_sky = analog_band(np.random.default_rng(88))
+# tuner centre moved to C
+x_retuned = x_sky * np.exp(-2j * np.pi * STATIONS["C"] * np.arange(len(x_sky)) / fs_rf)
+# the converter runs at 1.024 MS/s
+x_dongle = signal.resample_poly(x_retuned, 16, 15)
 raw_dongle = quantise_iq(x_dongle)
-grid_centred = np.arange(-400e3, 401e3, 200e3)                                   # C at 0; A, B and D at -400, -200, +200
+# C at 0; A, B and D at -400, -200, +200
+grid_centred = np.arange(-400e3, 401e3, 200e3)
 
 rx_dongle = fm_receiver(raw_dongle, rate=rate_dongle, centres=grid_centred)
-print(f"{len(raw_dongle) // 2} samples at {rate_dongle / 1e6:.3f} MS/s; the receiver finds {len(rx_dongle)} stations")
+print(
+    f"{len(raw_dongle) // 2} samples at {rate_dongle / 1e6:.3f} MS/s; the receiver finds "
+    f"{len(rx_dongle)} stations"
+)
 print(f"{'station':>8} {'carrier':>11} {'type':>7} {'audio SNR L':>12}")
 for name, st in zip("ABCD", rx_dongle):
     snr = fit_snr_db(st["audio"][:, 0], PROGRAMS[name][0], skip=7200)[0]
-    print(f"{name:>8} {st['offset'] / 1e3:8.1f} kHz {'stereo' if st['stereo'] else 'mono':>7} {snr:9.1f} dB")
-    assert abs(st["offset"] - (STATIONS[name] - STATIONS["C"] + 2.5e3)) < 1500     # the carriers, from the new centre
+    print(
+        f"{name:>8} {st['offset'] / 1e3:8.1f} kHz "
+        f"{'stereo' if st['stereo'] else 'mono':>7} {snr:9.1f} dB"
+    )
+    # the carriers, from the new centre
+    assert abs(st["offset"] - (STATIONS[name] - STATIONS["C"] + 2.5e3)) < 1500
     assert snr > 15
-assert len(rx_dongle) == 4 and [st["stereo"] for st in rx_dongle] == [True, False, True, False]
+assert len(rx_dongle) == 4 and [st["stereo"] for st in rx_dongle] == [
+    True,
+    False,
+    True,
+    False,
+]
 ```
 
 The same four stations come out, now found on the other grid. A is the one that suffers
@@ -1905,8 +2253,10 @@ the neighbouring channels are empty or too weak:
 | 95.3 MHz | $+1.04$ kHz | 24.6 dB | 38.0 dB (stereo) | 0.088 | 0.84 |
 | 92.9 MHz | $+0.06$ kHz | 31.5 dB | 44.6 dB (stereo) | 0.079 | 0.98 |
 
-What we can say about them is structural, because we have no transmitted signal to compare with and
-the build cannot play them. The receiver recognises both as stereo, and its loop locks
+These numbers come from the author's runs of the receiver: the build does not
+reproduce them, so take them as an illustration, not as a checked result.
+What we can say about the recordings is structural, because we have no
+transmitted signal to compare with and the build cannot play them. The receiver recognises both as stereo, and its loop locks
 on the pilot. The amplitude of the pilot, 8 to 9 % of the full deviation, is what a
 broadcast station uses. The spectrum of the composite signal of the first one has the structure of
 @fig-mpx, with the mono baseband and its sharp cut at 15 kHz, the pilot, the difference
@@ -1938,48 +2288,68 @@ receiver below is different on purpose. It works at the rate of the recording (d
 by 4 from there, not resampling to 960 kS/s), designs the channel filter by the Remez
 exchange algorithm instead of a Kaiser window, recovers the frequency by unwrapping the phase and
 differentiating it instead of the conjugate product, and regenerates the subcarrier without a
-loop, from the analytic signal of the pilot (the method of Exercise 1), filtering with
+loop, from the analytic signal of the pilot (@sec-analytic, Exercise 1), filtering with
 zero-phase Butterworth filters. It handles stereo stations only, and it uses the same de-emphasis as the
 first one, so that the comparison is about everything else.
 
 ```{python}
 def independent_receiver(raw_bytes, rate, f_guess):
-    """A second stereo receiver, written differently: see the text. Returns audio at 48 kHz, shape (n, 2)."""
+    """A second stereo receiver, written differently: see the text. Returns audio at 48
+    kHz, shape (n, 2)."""
     x = bytes_to_iq(raw_bytes)
     x = x - np.mean(x)
-    z = x * np.exp(-2j * np.pi * f_guess * np.arange(len(x)) / rate)                       # tune to the guess; the mean of the
-    taps = signal.remez(201, [0, 90e3, 110e3, rate / 2], [1, 0], fs=rate, weight=[1, 30])    # discriminator removes the rest
-    z = signal.upfirdn(taps, z, up=1, down=4)[25:]                                            # filter, decimate, undo the delay
+    # tune to the guess; the mean of the
+    z = x * np.exp(-2j * np.pi * f_guess * np.arange(len(x)) / rate)
+    # discriminator removes the rest
+    taps = signal.remez(201, [0, 90e3, 110e3, rate / 2], [1, 0], fs=rate, weight=[1, 30])
+    # filter, decimate, undo the delay
+    z = signal.upfirdn(taps, z, up=1, down=4)[25:]
     rate_c = rate / 4
-    f_inst = np.diff(np.unwrap(np.angle(z))) * rate_c / (2 * np.pi)                          # unwrap and differentiate
-    m = (f_inst - np.mean(f_inst)) / 75e3                                                     # the composite signal
+    # unwrap and differentiate
+    f_inst = np.diff(np.unwrap(np.angle(z))) * rate_c / (2 * np.pi)
+    # the composite signal
+    m = (f_inst - np.mean(f_inst)) / 75e3
     band = signal.butter(4, [18.5e3, 19.5e3], btype="bandpass", fs=rate_c, output="sos")
-    analytic = signal.hilbert(signal.sosfiltfilt(band, m))                                   # the pilot is A sin(theta)
-    sub = np.imag((1j * analytic / np.abs(analytic)) ** 2)                                    # sin(2 theta), without a loop
+    # the pilot is A sin(theta)
+    analytic = signal.hilbert(signal.sosfiltfilt(band, m))
+    # sin(2 theta), without a loop
+    sub = np.imag((1j * analytic / np.abs(analytic)) ** 2)
     low = signal.butter(8, 15e3, fs=rate_c, output="sos")
     M = signal.sosfiltfilt(low, m) / 0.9
     D = signal.sosfiltfilt(low, 2 * m * sub) / 0.9
     ratio = Fraction(fs_audio, int(rate_c)).limit_denominator(1000)
-    channels = [signal.resample_poly(ch, ratio.numerator, ratio.denominator) for ch in (M + D, M - D)]
+    channels = [
+        signal.resample_poly(ch, ratio.numerator, ratio.denominator)
+        for ch in (M + D, M - D)
+    ]
     return np.column_stack([de_emphasis(ch, fs_audio) for ch in channels])
 
 def agreement_db(a, b):
-    """How well two receivers' audio agree above 50 Hz (below it, the slow drift of the tuner dominates),
-    after aligning them and trimming the ends, where the zero-phase filters have transients."""
+    """How well two receivers' audio agree above 50 Hz (below it, the slow drift of the
+    tuner dominates), after aligning them and trimming the ends, where the zero-phase
+    filters have transients."""
     high = signal.butter(4, 50, btype="highpass", fs=fs_audio, output="sos")
     a, b = signal.sosfiltfilt(high, a), signal.sosfiltfilt(high, b)
     return fit_snr_db(a[:-7200], b[:-7200], skip=7200)[0]
 
-print(f"{'station':>8} {'second receiver vs truth':>25} {'first receiver vs truth':>24} {'they agree to':>14}")
+print(
+    f"{'station':>8} {'second receiver vs truth':>25} {'first receiver vs truth':>24} "
+    f"{'they agree to':>14}"
+)
 for name, index in (("A", 0), ("C", 2)):
     second = independent_receiver(raw, fs_rf, STATIONS[name])
     first = stations_rx[index]["audio"]
     truth = PROGRAMS[name][0]
-    snr_2, snr_1 = fit_snr_db(second[:, 0], truth, skip=7200)[0], fit_snr_db(first[:, 0], truth, skip=7200)[0]
+    snr_2, snr_1 = (
+        fit_snr_db(second[:, 0], truth, skip=7200)[0],
+        fit_snr_db(first[:, 0], truth, skip=7200)[0],
+    )
     agree = agreement_db(second[:, 0], first[:, 0])
     print(f"{name:>8} {snr_2:22.1f} dB {snr_1:21.1f} dB {agree:11.1f} dB")
-    assert snr_2 > 25 and snr_1 > 25                              # both are right, against the truth ...
-    assert agree > 35                                             # ... and they agree with each other more closely
+    # both are right, against the truth ...
+    assert snr_2 > 25 and snr_1 > 25
+    # ... and they agree with each other more closely
+    assert agree > 35
 ```
 
 On the synthetic capture both receivers are 35 dB or so from the truth, and they

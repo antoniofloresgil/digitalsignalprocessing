@@ -187,18 +187,27 @@ complete.
 ```{python}
 M = 1_000_000
 n = np.arange(1, M + 1)
-x = 1.0 / n                                       # finite energy (pi^2/6) but not summable
+# finite energy (pi^2/6) but not summable
+x = 1.0 / n
 
 print(f"||x||^2 = {np.sum(x**2):.6f}   (pi^2/6 = {np.pi**2 / 6:.6f})")
-print(f"sum |x| up to n = {M}: {x.sum():.2f}   (grows like ln M = {np.log(M):.2f}: x is not in l1)")
+print(
+    f"sum |x| up to n = {M}: {x.sum():.2f}   (grows like ln M = {np.log(M):.2f}: x is "
+    f"not "
+    f"in l1)"
+)
 print("     K   ||x - S_K||^2       1/K")
 for K in [10, 100, 1000, 10000]:
     tail = np.sum(x[K:] ** 2)                     # S_K keeps x[1], ..., x[K]
     print(f"{K:6d}   {tail:.8f}   {1 / K:.8f}")
     assert abs(tail * K - 1) < 0.1                # the tail energy decays like 1/K
 
-even = x[1::2]                                    # <x, delta[n - 2k]>: the even positions only
-print(f"Bessel, family {{delta[n - 2k]}} (not complete): {np.sum(even**2):.6f} < {np.sum(x**2):.6f}")
+# <x, delta[n - 2k]>: the even positions only
+even = x[1::2]
+print(
+    f"Bessel, family {{delta[n - 2k]}} (not complete): {np.sum(even**2):.6f} < "
+    f"{np.sum(x**2):.6f}"
+)
 assert np.sum(even**2) < 0.5 * np.sum(x**2)
 ```
 
@@ -288,10 +297,12 @@ averages of the signal, so they cannot overshoot.
 
 ```{python}
 N = 1 << 14
-theta = -np.pi + 2 * np.pi * (np.arange(N) + 0.5) / N     # midpoints of N equal cells of (-pi, pi)
+# midpoints of N equal cells of (-pi, pi)
+theta = -np.pi + 2 * np.pi * (np.arange(N) + 0.5) / N
 
 def coefficients(f, Kmax):
-    """Fourier coefficients c_k, k = -Kmax..Kmax, as midpoint sums (exact for the grid inner product)."""
+    """Fourier coefficients c_k, k = -Kmax..Kmax, as midpoint sums (exact for the grid
+    inner product)."""
     k = np.arange(-Kmax, Kmax + 1)
     return k, np.exp(-1j * np.outer(k, theta)) @ f / N
 
@@ -310,7 +321,8 @@ for K in [15, 31, 63]:
     _, c = coefficients(square, K)
     parseval = np.mean(square ** 2) - np.sum(np.abs(c) ** 2)
     print(f"{K:5d}   {direct:.6f}        {parseval:.6f}      {4 / (np.pi ** 2 * K):.6f}")
-    assert np.isclose(direct, parseval)                    # the energy of the error is the energy of the tail
+    # the energy of the error is the energy of the tail
+    assert np.isclose(direct, parseval)
 ```
 
 ```{python}
@@ -325,12 +337,18 @@ ax.plot(theta, s_F, lw=1.5, label=f"Fejér mean, order {K + 1}")
 ax.set_xlabel(r"$\theta$"); ax.legend(loc="lower right", fontsize=8)
 plt.show()
 
-print(f"largest value of the partial sum: {s_K.max():.4f};  of the Fejér mean: {s_F.max():.4f}")
+print(
+    f"largest value of the partial sum: {s_K.max():.4f};  of the Fejér mean: "
+    f"{s_F.max():.4f}"
+)
 assert s_K.max() > 1.05 and s_F.max() <= 1 + 1e-9
 
-triangle = np.abs(theta)                                   # continuous: Fejér converges uniformly
+# continuous: Fejér converges uniformly
+triangle = np.abs(theta)
 errors = [np.max(np.abs(fejer_mean(triangle, order) - triangle)) for order in [4, 16, 64]]
-print("uniform error of the Fejér means of |theta|, orders 4, 16, 64:", np.round(errors, 4))
+print(
+    "uniform error of the Fejér means of |theta|, orders 4, 16, 64:", np.round(errors, 4)
+)
 assert errors[0] > errors[1] > errors[2]
 ```
 
@@ -373,7 +391,8 @@ coefficients by $jk$, $c_k(F) = c_k(f)/(jk)$ for $k \ne 0$. The integral of a
 square wave is a triangle wave:
 
 ```{python}
-square_integral = np.abs(theta) - np.pi                    # integral of sign(s) from -pi to theta
+# integral of sign(s) from -pi to theta
+square_integral = np.abs(theta) - np.pi
 k, c_f = coefficients(square, 9)
 _, c_F = coefficients(square_integral, 9)
 nonzero = k != 0
@@ -398,11 +417,14 @@ For $x \in \ell^2(\mathbb{Z})$ the partial sums $X_N(\omega) = \sum_{|n| \le N}x
 converge in energy to a function $X \in L^2(-\pi, \pi)$, the DTFT of $x$, and
 
 - **Parseval:** $\sum_n|x[n]|^2 = \frac1{2\pi}\int_{-\pi}^{\pi}|X(e^{j\omega})|^2d\omega$,
-  and more generally $\sum_nx[n]\overline{y[n]} = \frac1{2\pi}\int X\bar Y$;
+  and more generally, for $y \in \ell^2(\mathbb{Z})$ with DTFT $Y$,
+  $$
+  \sum_nx[n]\,\overline{y[n]} = \frac1{2\pi}\int_{-\pi}^{\pi} X\,\overline{Y}\,d\omega;
+  $$
 - **inversion:** $x[n] = \frac1{2\pi}\int_{-\pi}^{\pi}X(e^{j\omega})e^{j\omega n}d\omega$;
 - every $X \in L^2(-\pi, \pi)$ is the DTFT of exactly one $x \in \ell^2(\mathbb{Z})$;
-- if $x$ is also absolutely summable, $X$ is the continuous function of
-  @prp-dtft-basics.
+- if $x$ is also absolutely summable, $X$ is the continuous function
+  of @prp-dtft-basics.
 :::
 
 ::: {.proof}
@@ -433,12 +455,18 @@ def X_closed(w):
 n = np.arange(1, 1_000_001)
 for w in [0.5, 1.0, 3.0]:
     partial = np.sum(np.exp(-1j * w * n) / n)
-    print(f"w = {w}: partial sum with 10^6 terms {partial:.5f}   closed form {X_closed(w):.5f}")
+    print(
+        f"w = {w}: partial sum with 10^6 terms {partial:.5f}   closed form "
+        f"{X_closed(w):.5f}"
+    )
     assert abs(partial - X_closed(w)) < 1e-4
 
 half = integrate.quad(lambda w: abs(X_closed(w)) ** 2, 0, np.pi, limit=200)[0]
 energy = 2 * half / (2 * np.pi)                            # |X| is symmetric about pi
-print(f"(1/2 pi) * integral of |X|^2 = {energy:.8f}   sum of |x|^2 = pi^2/6 = {np.pi ** 2 / 6:.8f}")
+print(
+    f"(1/2 pi) * integral of |X|^2 = {energy:.8f}   sum of |x|^2 = pi^2/6 = "
+    f"{np.pi ** 2 / 6:.8f}"
+)
 assert abs(energy - np.pi ** 2 / 6) < 1e-6
 ```
 
@@ -450,15 +478,33 @@ fig, ax = plt.subplots()
 ax.plot(w, np.abs(X_closed(w)), lw=2.5, color="0.75", label=r"$|X|$")
 for N_terms in [10, 100]:
     n_k = np.arange(1, N_terms + 1)
-    ax.plot(w, np.abs(np.exp(-1j * np.outer(w, n_k)) @ (1 / n_k)), lw=1, label=rf"$|X_N|$, $N = {N_terms}$")
+    ax.plot(
+        w,
+        np.abs(np.exp(-1j * np.outer(w, n_k)) @ (1 / n_k)),
+        lw=1,
+        label=rf"$|X_N|$, $N = {N_terms}$",
+    )
 ax.set_xlabel(r"$\omega$"); ax.legend(fontsize=8)
 plt.show()
 
-for N_terms in [10, 100, 1000]:                            # the energy of the error is the energy of the tail
+# the energy of the error is the energy of the tail
+for N_terms in [10, 100, 1000]:
     n_k = np.arange(1, N_terms + 1)
-    err = integrate.quad(lambda w: abs(X_closed(w) - np.sum(np.exp(-1j * w * n_k) / n_k)) ** 2, 0, np.pi, limit=400)[0] / np.pi
-    tail = np.sum(1.0 / np.arange(N_terms + 1, 2_000_001, dtype=float) ** 2)   # float: Pyodide integers are 32-bit
-    print(f"N = {N_terms:4d}: energy of X - X_N {err:.6f}   energy of the tail of x {tail:.6f}")
+    err = (
+        integrate.quad(
+            lambda w: abs(X_closed(w) - np.sum(np.exp(-1j * w * n_k) / n_k)) ** 2,
+            0,
+            np.pi,
+            limit=400,
+        )[0]
+        / np.pi
+    )
+    # float: Pyodide integers are 32-bit
+    tail = np.sum(1.0 / np.arange(N_terms + 1, 2_000_001, dtype=float) ** 2)
+    print(
+        f"N = {N_terms:4d}: energy of X - X_N {err:.6f}   energy of the tail of x "
+        f"{tail:.6f}"
+    )
     assert abs(err - tail) < 5e-3 * tail + 1e-6
 ```
 
@@ -569,9 +615,13 @@ dt = t[1] - t[0]
 def numeric_transform(values, f):
     return np.sum(values * np.exp(-2j * np.pi * f * t)) * dt
 
-for f in [0.0, 0.5, 1.0]:                                  # the Gaussian is its own transform
+# the Gaussian is its own transform
+for f in [0.0, 0.5, 1.0]:
     num = numeric_transform(np.exp(-np.pi * t ** 2), f)
-    print(f"f = {f}: transform of exp(-pi t^2) = {num.real:.10f}   exp(-pi f^2) = {np.exp(-np.pi * f ** 2):.10f}")
+    print(
+        f"f = {f}: transform of exp(-pi t^2) = {num.real:.10f}   exp(-pi f^2) = "
+        f"{np.exp(-np.pi * f ** 2):.10f}"
+    )
     assert abs(num - np.exp(-np.pi * f ** 2)) < 1e-9
 
 X_exp = lambda f: 2 / (1 + (2 * np.pi * f) ** 2)           # transform of exp(-|t|)
@@ -588,10 +638,15 @@ for tt in [0.0, 0.5, 2.0]:
     assert abs(rec - np.exp(-abs(tt))) < 1e-6
 
 def smoothed_inversion(tt, eps):
-    """Integral of sinc(f) exp(-pi eps^2 f^2) exp(j 2 pi f tt) over f: the rectangle seen through g_eps."""
+    """Integral of sinc(f) exp(-pi eps^2 f^2) exp(j 2 pi f tt) over f: the rectangle
+    seen through g_eps."""
     df = 1e-3
     f = (np.arange(int(4 / eps / df)) + 0.5) * df
-    return 2 * np.sum(np.sinc(f) * np.exp(-np.pi * eps ** 2 * f ** 2) * np.cos(2 * np.pi * f * tt)) * df
+    return (
+        2
+        * np.sum(np.sinc(f) * np.exp(-np.pi * eps**2 * f**2) * np.cos(2 * np.pi * f * tt))
+        * df
+    )
 
 print("smoothed inversion of sinc(f); the rectangle is 1 on |t| < 1/2 and 0 outside")
 print("   eps     t = 0.25      t = 0.5 (jump)     t = 1")
@@ -678,11 +733,18 @@ for A in [5, 20, 80]:
     errs.append(err)
     print(f"{A:6d}   {err:.6f}        {A * err:.4f}      {X_A(f, A).max():.4f}")
 assert all(a > b for a, b in zip(errs, errs[1:])) and errs[-1] < errs[0] / 10
-assert abs(80 * errs[-1] - 1 / np.pi ** 2) < 0.01          # the energy error decays like 1 / (pi^2 A)
-assert X_A(f, 80).max() > 1.08                              # Gibbs: the pointwise overshoot never goes away
+# the energy error decays like 1 / (pi^2 A)
+assert abs(80 * errs[-1] - 1 / np.pi ** 2) < 0.01
+# Gibbs: the pointwise overshoot never goes away
+assert X_A(f, 80).max() > 1.08
 
-energy_exp = integrate.quad(lambda f: 4 / (1 + (2 * np.pi * f) ** 2) ** 2, -np.inf, np.inf)[0]
-print(f"Parseval for exp(-|t|): energy of the pulse 1, energy of the transform {energy_exp:.8f}")
+energy_exp = integrate.quad(
+    lambda f: 4 / (1 + (2 * np.pi * f) ** 2) ** 2, -np.inf, np.inf
+)[0]
+print(
+    f"Parseval for exp(-|t|): energy of the pulse 1, energy of the transform "
+    f"{energy_exp:.8f}"
+)
 assert abs(energy_exp - 1) < 1e-8
 ```
 
@@ -738,7 +800,8 @@ for the best $c$, decays quickly:
 ```{python}
 def smallest_singular_value(n_points):
     t_k = -1 + 2 * (np.arange(n_points) + 0.5) / n_points     # sample times in [-1, 1]
-    f_band = np.linspace(2, 4, 400)                            # the band where we want no spectrum
+    # the band where we want no spectrum
+    f_band = np.linspace(2, 4, 400)
     A = np.exp(-2j * np.pi * np.outer(f_band, t_k)) / np.sqrt(len(f_band))
     return np.linalg.svd(A, compute_uv=False)[-1]
 
@@ -746,8 +809,10 @@ values = [smallest_singular_value(p) for p in range(4, 13)]
 print("samples   smallest singular value")
 for p, v in zip(range(4, 13), values):
     print(f"{p:7d}   {v:.3e}")
-assert all(v > 1e-12 for v in values)                          # never zero: no exact bandlimitation
-assert values[-1] < 1e-3 * values[0]                           # but a good approximation is possible
+# never zero: no exact bandlimitation
+assert all(v > 1e-12 for v in values)
+# but a good approximation is possible
+assert values[-1] < 1e-3 * values[0]
 ```
 
 ## The Gibbs phenomenon {#sec-ap-gibbs}
@@ -809,11 +874,14 @@ theorem against the partial sums themselves:
 
 ```{python}
 def S(t, m):
-    k = np.arange(1, 2 * m, 2)                                 # odd harmonics 1, 3, ..., 2m - 1
+    # odd harmonics 1, 3, ..., 2m - 1
+    k = np.arange(1, 2 * m, 2)
     return (4 / np.pi) * np.sin(2 * np.pi * np.outer(t, k)) @ (1 / k)
 
 def peak_formula(m):
-    return integrate.quad(lambda u: np.sin(u) / np.sin(u / (2 * m)), 0, np.pi)[0] / (np.pi * m)
+    return integrate.quad(lambda u: np.sin(u) / np.sin(u / (2 * m)), 0, np.pi)[0] / (
+        np.pi * m
+    )
 
 limit = 2 * special.sici(np.pi)[0] / np.pi
 print("    m   max of S_m on [0, 1/2]   S_m(1/4m)    formula     limit")
@@ -821,7 +889,10 @@ for m in [3, 10, 100]:
     grid = np.linspace(0, 0.5, 40001)
     peak = S(grid, m).max()
     at_t1 = S(np.array([1 / (4 * m)]), m)[0]
-    print(f"{m:5d}   {peak:.6f}             {at_t1:.6f}    {peak_formula(m):.6f}    {limit:.6f}")
+    print(
+        f"{m:5d}   {peak:.6f}             {at_t1:.6f}    {peak_formula(m):.6f}    "
+        f"{limit:.6f}"
+    )
     assert abs(peak - at_t1) < 1e-6 and abs(at_t1 - peak_formula(m)) < 1e-9
 for m in [1000, 100000]:
     print(f"{m:5d}   (formula only)                       {peak_formula(m):.6f}")
@@ -889,12 +960,15 @@ exactly the same factor. We measure the product for several pulses:
 T_span, N_pts = 80.0, 1 << 17
 t_grid = (np.arange(N_pts) - N_pts // 2) * (T_span / N_pts)
 dt_grid = T_span / N_pts
-f_grid = np.fft.fftfreq(N_pts, d=dt_grid)                  # frequencies of the FFT bins (order irrelevant for sums)
+# frequencies of the FFT bins (order irrelevant for sums)
+f_grid = np.fft.fftfreq(N_pts, d=dt_grid)
 
 def spreads(x):
-    """Time and frequency spreads of a pulse sampled on t_grid, normalised to unit energy."""
+    """Time and frequency spreads of a pulse sampled on t_grid, normalised to unit
+    energy."""
     x = x / np.sqrt(np.sum(np.abs(x) ** 2) * dt_grid)
-    X = np.fft.fft(np.fft.ifftshift(x)) * dt_grid          # only |X| is needed, so the phase of the origin is irrelevant
+    # only |X| is needed, so the phase of the origin is irrelevant
+    X = np.fft.fft(np.fft.ifftshift(x)) * dt_grid
     spread_t = np.sqrt(np.sum(t_grid ** 2 * np.abs(x) ** 2) * dt_grid)
     spread_f = np.sqrt(np.sum(f_grid ** 2 * np.abs(X) ** 2) / T_span)
     return spread_t, spread_f
@@ -908,13 +982,16 @@ pulses = {
     "exp(-|t|)": np.exp(-np.abs(t_grid)),
 }
 bound = 1 / (4 * np.pi)
-print(f"pulse                      dt       df     dt * df    (bound 1/4pi = {bound:.5f})")
+print(
+    f"pulse                      dt       df     dt * df    (bound 1/4pi = {bound:.5f})"
+)
 for name, x in pulses.items():
     dt_sp, df_sp = spreads(x)
     print(f"{name:25s}  {dt_sp:.4f}  {df_sp:.4f}   {dt_sp * df_sp:.5f}")
     assert dt_sp * df_sp >= bound - 1e-4
     if name.startswith("Gaussian"):
-        assert abs(dt_sp * df_sp - bound) < 1e-4            # equality, as the theorem says
+        # equality, as the theorem says
+        assert abs(dt_sp * df_sp - bound) < 1e-4
 ```
 
 ## The alternation theorem {#sec-ap-alternation}
@@ -1007,12 +1084,15 @@ the error alternates at least $L + 2 = 17$ times, and no perturbation of the
 coefficients does better, whereas a window design of the same length has a larger maximum error.
 
 ```{python}
-numtaps, bands = 31, [0, 0.25, 0.30, 1.0]                  # band edges in units of pi (fs = 2)
+# band edges in units of pi (fs = 2)
+numtaps, bands = 31, [0, 0.25, 0.30, 1.0]
 L = (numtaps - 1) // 2
 h = signal.remez(numtaps, bands, [1, 0], fs=2)
 a_star = np.concatenate([[h[L]], 2 * h[L + 1:]])           # a_0 = h[L], a_k = 2 h[L + k]
 
-omega = np.pi * np.concatenate([np.linspace(0, 0.25, 4000), np.linspace(0.30, 1.0, 14000)])
+omega = np.pi * np.concatenate(
+    [np.linspace(0, 0.25, 4000), np.linspace(0.30, 1.0, 14000)]
+)
 desired = (omega <= 0.25 * np.pi).astype(float)
 cos_matrix = np.cos(np.outer(omega, np.arange(L + 1)))
 
@@ -1022,18 +1102,21 @@ def error(a):
 def delta(a):
     return np.max(np.abs(error(a)))
 
-band_slices = [slice(0, 4000), slice(4000, 18000)]         # grid points of the passband and of the stopband
+# grid points of the passband and of the stopband
+band_slices = [slice(0, 4000), slice(4000, 18000)]
 
 def alternation_points(E, tol=1e-2):
-    """Indices of an alternating sequence of extremal points: local maxima of |E| in each band
-    (band edges included) whose height is within tol of the maximum."""
+    """Indices of an alternating sequence of extremal points: local maxima of |E| in each
+    band (band edges included) whose height is within tol of the maximum."""
     magnitude = np.abs(E)
     top = magnitude.max()
     candidates = []
     for band in band_slices:
         m = magnitude[band]
         local_max = np.r_[True, (m[1:-1] >= m[:-2]) & (m[1:-1] >= m[2:]), True]
-        candidates += [band.start + i for i in np.nonzero(local_max)[0] if m[i] >= (1 - tol) * top]
+        candidates += [
+            band.start + i for i in np.nonzero(local_max)[0] if m[i] >= (1 - tol) * top
+        ]
     sequence = []
     for i in candidates:
         if not sequence or np.sign(E[i]) != np.sign(E[sequence[-1]]):
@@ -1044,17 +1127,28 @@ def alternation_points(E, tol=1e-2):
 
 E_star = error(a_star)
 points = alternation_points(E_star)
-print(f"L = {L}: the optimal error has maximum {delta(a_star):.6f} and {len(points)} alternations (theorem: at least {L + 2})")
+print(
+    f"L = {L}: the optimal error has maximum {delta(a_star):.6f} and {len(points)} "
+    f"alternations (theorem: at least {L + 2})"
+)
 assert len(points) >= L + 2
 
 rng = np.random.default_rng(1010)
-smallest_increase = min(delta(a_star + 1e-3 * rng.normal(size=L + 1)) - delta(a_star) for _ in range(300))
-print(f"smallest change of the maximum error over 300 random perturbations: {smallest_increase:+.2e} (never negative)")
+smallest_increase = min(
+    delta(a_star + 1e-3 * rng.normal(size=L + 1)) - delta(a_star) for _ in range(300)
+)
+print(
+    f"smallest change of the maximum error over 300 random perturbations: "
+    f"{smallest_increase:+.2e} (never negative)"
+)
 assert smallest_increase > 0
 
 h_kaiser = signal.firwin(numtaps, 0.275, window=("kaiser", 6.0), fs=2)
 a_kaiser = np.concatenate([[h_kaiser[L]], 2 * h_kaiser[L + 1:]])
-print(f"maximum error: Parks-McClellan {delta(a_star):.5f}, Kaiser window {delta(a_kaiser):.5f}")
+print(
+    f"maximum error: Parks-McClellan {delta(a_star):.5f}, Kaiser window "
+    f"{delta(a_kaiser):.5f}"
+)
 assert delta(a_star) < delta(a_kaiser)
 ```
 
@@ -1159,9 +1253,11 @@ def v_exact(N):
 R, burn_in, lengths = 1000, 500, [10, 30, 100, 300, 1000]
 rng = np.random.default_rng(1111)
 w = rng.normal(scale=sigma_w, size=(R, burn_in + max(lengths)))
-paths = signal.lfilter([1.0], [1.0, -rho], w, axis=1)[:, burn_in:]          # R realisations, mean 0
+# R realisations, mean 0
+paths = signal.lfilter([1.0], [1.0, -rho], w, axis=1)[:, burn_in:]
 running_mean = np.cumsum(paths, axis=1) / np.arange(1, paths.shape[1] + 1)
-A = rng.normal(size=R)                                                       # the constant process: x[n] = A
+# the constant process: x[n] = A
+A = rng.normal(size=R)
 
 print("     N   v_N exact   simulated    N * v_N   constant process (v_N = 1)")
 v_mc, v_const = [], []
@@ -1169,9 +1265,14 @@ for N in lengths:
     mc = np.mean(running_mean[:, N - 1] ** 2)
     v_mc.append(mc)
     v_const.append(np.mean(A ** 2))
-    print(f"{N:6d}   {v_exact(N):.5f}    {mc:.5f}    {N * v_exact(N):7.2f}   {v_const[-1]:.3f}")
-    assert abs(mc / v_exact(N) - 1) < 0.25                  # about 5 standard errors of the simulation
-assert abs(1000 * v_exact(1000) / (sigma_w ** 2 / (1 - rho) ** 2) - 1) < 0.02   # v_N ~ sigma_w^2 / ((1 - rho)^2 N)
+    print(
+        f"{N:6d}   {v_exact(N):.5f}    {mc:.5f}    {N * v_exact(N):7.2f}   "
+        f"{v_const[-1]:.3f}"
+    )
+    # about 5 standard errors of the simulation
+    assert abs(mc / v_exact(N) - 1) < 0.25
+# v_N ~ sigma_w^2 / ((1 - rho)^2 N)
+assert abs(1000 * v_exact(1000) / (sigma_w ** 2 / (1 - rho) ** 2) - 1) < 0.02
 assert all(abs(v - 1) < 0.25 for v in v_const)
 ```
 

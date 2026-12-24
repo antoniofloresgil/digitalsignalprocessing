@@ -70,8 +70,10 @@ with a low-pass filter; the combination is a **decimator**.
 #| fig-cap: "Down-sampling by 3 a signal whose spectrum extends to $0.6\\pi$. Without a filter (middle) the stretched spectrum folds over and aliases; with a low-pass filter at $\\pi/3$ first (bottom) the result is clean, but the band above $\\pi/3$ is lost."
 N, M = 1 << 14, 3
 n = np.arange(N)
-x = signal.lfilter(signal.firwin(201, 0.6), [1], rng.normal(size=N))     # spectrum up to 0.6π
-x += 3 * np.cos(0.1 * np.pi * n) + 3 * np.cos(0.45 * np.pi * n)           # two marker tones
+# spectrum up to 0.6π
+x = signal.lfilter(signal.firwin(201, 0.6), [1], rng.normal(size=N))
+# two marker tones
+x += 3 * np.cos(0.1 * np.pi * n) + 3 * np.cos(0.45 * np.pi * n)
 
 def show_spectrum(ax, v, title):
     f, P = signal.welch(v, fs=2, nperseg=1024)
@@ -81,7 +83,9 @@ h_aa = signal.firwin(301, 1 / M)
 fig, axes = plt.subplots(3, 1, figsize=(7, 5.5), sharex=True)
 show_spectrum(axes[0], x, "original")
 show_spectrum(axes[1], x[::M], "down-sampled by 3, no filter")
-show_spectrum(axes[2], signal.lfilter(h_aa, [1], x)[::M], "low-pass at π/3, then down-sampled")
+show_spectrum(
+    axes[2], signal.lfilter(h_aa, [1], x)[::M], "low-pass at π/3, then down-sampled"
+)
 axes[2].set_xlabel(r"$\omega/\pi$")
 plt.tight_layout()
 plt.show()
@@ -127,14 +131,17 @@ delay = 80
 fig, axes = plt.subplots(3, 1, figsize=(7, 6))
 k = np.arange(200, 280)
 axes[0].plot(k, up[k], ".", ms=4); axes[0].plot(k, interp[k + delay], lw=0.8)
-for ax, v, title in [(axes[1], up, "up-sampled (zeros inserted)"), (axes[2], interp, "after the interpolation filter")]:
+for ax, v, title in [(axes[1], up, "up-sampled (zeros "
+    "inserted)"), (axes[2], interp, "after the interpolation filter")]:
     f, P = signal.welch(v, fs=2, nperseg=512)
     ax.semilogy(f, P, lw=0.8); ax.set_title(title, fontsize=10); ax.set_ylim(1e-8, 10)
 axes[2].set_xlabel(r"$\omega/\pi$")
 plt.tight_layout()
 plt.show()
 
-exact = np.cos(0.2 * np.pi * np.arange(1600) / L) + 0.5 * np.sin(0.55 * np.pi * np.arange(1600) / L)
+exact = np.cos(0.2 * np.pi * np.arange(1600) / L) + 0.5 * np.sin(
+    0.55 * np.pi * np.arange(1600) / L
+)
 err = np.abs(interp[delay:delay + 1400][200:] - exact[:1400][200:]).max()
 print(f"max interpolation error (after the start-up): {err:.1e}")
 assert err < 1e-2
@@ -167,8 +174,13 @@ t_out = np.arange(len(converted)) / f_out
 exact = np.sin(2 * np.pi * 1000 * t_out) + 0.3 * np.sin(2 * np.pi * 15_000 * t_out)
 
 middle = slice(1000, -1000)                                      # away from the edges
-snr = 10 * np.log10(np.mean(exact[middle] ** 2) / np.mean((converted - exact)[middle] ** 2))
-print(f"{len(tone)} samples in, {len(converted)} samples out; SNR of the conversion {snr:.1f} dB")
+snr = 10 * np.log10(
+    np.mean(exact[middle] ** 2) / np.mean((converted - exact)[middle] ** 2)
+)
+print(
+    f"{len(tone)} samples in, {len(converted)} samples out; SNR of the conversion "
+    f"{snr:.1f} dB"
+)
 assert len(converted) == f_out and snr > 60
 ```
 
@@ -220,7 +232,8 @@ def decimate_polyphase(x, h, M):
     n_out = (len(x) + M - 1) // M
     y = np.zeros(n_out)
     for r in range(M):
-        xr = (x[0::M] if r == 0 else np.r_[0.0, x[M - r::M]])[:n_out]   # x[Mn - r], n >= 0
+        # x[Mn - r], n >= 0
+        xr = (x[0::M] if r == 0 else np.r_[0.0, x[M - r::M]])[:n_out]
         xr = np.r_[xr, np.zeros(n_out - len(xr))]
         y += signal.lfilter(h[r::M], [1], xr)
     return y
@@ -299,7 +312,8 @@ ratios = [4, 8, 16, 32, 64, 128, 256]
 Delta = 2 / 2 ** 8
 snr_plain, snr_sd = [], []
 for R in ratios:
-    x = 0.5 * np.sin(2 * np.pi * 0.087 / R * n)                    # a tone inside the band π/R
+    # a tone inside the band π/R
+    x = 0.5 * np.sin(2 * np.pi * 0.087 / R * n)
     d = rng.uniform(-Delta / 2, Delta / 2, N) + rng.uniform(-Delta / 2, Delta / 2, N)
     q = -1 + (np.clip(np.floor((x + d + 1) / Delta), 0, 255) + 0.5) * Delta
     snr_plain.append(inband_snr(x, q, R))
@@ -382,11 +396,11 @@ See @sec-solution-13 for a worked solution.
 
 1. **Down-sampling a sinusoid.** Use @thm-downsampling-spectrum to predict the
    frequency of $\cos(\omega_0n)$ after down-sampling by $M$, for every
-   $\omega_0 \in [0, \pi]$, and plot the result. Compare with the wagon-wheel curve of
-   @fig-wagon-wheel.
+   $\omega_0 \in [0, \pi]$, and plot the result. Compare with the wagon-wheel
+   curve of @fig-wagon-wheel.
 2. **Up then down.** Show with the two theorems that up-sampling by $L$ followed
-   by down-sampling by $L$ leaves the spectrum unchanged, in agreement with
-   @prp-down-up-inverse. What happens in the other order?
+   by down-sampling by $L$ leaves the spectrum unchanged, in agreement
+   with @prp-down-up-inverse. What happens in the other order?
 3. **Interpolation filter specification.** For an interpolator by 4 that must
    keep frequencies up to $0.8\pi$ of the original signal with 0.1 dB ripple and
    suppress images by 60 dB, write the specification of the low-pass filter and

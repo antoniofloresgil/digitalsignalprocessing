@@ -62,7 +62,10 @@ print(f"mean of X: {X.mean():+.4f} (exact 0),  variance of X: {X.var():.4f} (exa
 print(f"covariance of X and X^2: {np.mean(X * Y) - X.mean() * Y.mean():+.4f} (exact 0)")
 
 U = rng.uniform(-1, 1, size=(K, 3))
-print(f"variance of a sum of 3 independent U(-1,1): {U.sum(axis=1).var():.4f} (exact {3 / 3:.4f})")
+print(
+    f"variance of a sum of 3 independent U(-1,1): {U.sum(axis=1).var():.4f} (exact "
+    f"{3 / 3:.4f})"
+)
 ```
 
 The covariance of $X$ and $X^2$ is $\mathbb{E}[X^3] = 0$ for a symmetric $X$, although
@@ -127,7 +130,8 @@ daily temperature anomalies.
 #| label: fig-ar1
 #| fig-cap: "A realisation of an AR(1) process with $a = 0.9$ (top) and its autocorrelation estimated by a time average over $10^6$ samples (dots), against the formula (line)."
 a, sigma, N = 0.9, 1.0, 1_000_000
-x = signal.lfilter([1], [1, -a], rng.normal(0, sigma, N))[1000:]      # drop the start-up transient
+# drop the start-up transient
+x = signal.lfilter([1], [1, -a], rng.normal(0, sigma, N))[1000:]
 
 lags = np.arange(30)
 r_time = np.array([np.mean(x[k:] * x[: len(x) - k]) for k in lags])
@@ -141,7 +145,8 @@ axes[1].set_xlabel("lag $k$")
 plt.tight_layout()
 plt.show()
 
-# the statistical error of a time average over N samples is of the order of r[0]/sqrt(N) times a factor that
+# the statistical error of a time average over N samples is of the order of r[0]/sqrt(N)
+# times a factor that
 # grows with the correlation (about 0.4 % of r[0] here); 3 % of r[0] holds for any seed
 assert np.allclose(r_time, r_exact, rtol=0, atol=0.03 * r_exact[0])
 ```
@@ -207,12 +212,16 @@ for ax, N in zip(axes[:2], [256, 16384]):
     w_noise = rng.normal(size=N)
     P = np.abs(np.fft.rfft(w_noise)) ** 2 / N
     ax.plot(np.linspace(0, np.pi, len(P)), P, lw=0.5)
-    ax.set_title(f"periodogram, N = {N}: std of the estimate {P[1:-1].std():.2f}", fontsize=9)
+    ax.set_title(
+        f"periodogram, N = {N}: std of the estimate {P[1:-1].std():.2f}", fontsize=9
+    )
 f, P_welch = signal.welch(w_noise, fs=2 * np.pi, nperseg=256,
                           detrend=False, return_onesided=False)
 keep = (f >= 0) & (f < np.pi)
 axes[2].plot(f[keep], 2 * np.pi * P_welch[keep], lw=0.8)
-axes[2].set_title(f"Welch, segments of 256: std {(2 * np.pi * P_welch).std():.2f}", fontsize=9)
+axes[2].set_title(
+    f"Welch, segments of 256: std {(2 * np.pi * P_welch).std():.2f}", fontsize=9
+)
 axes[2].set_xlabel(r"$\omega$")
 for ax in axes:
     ax.axhline(1, color="C3", ls="--", lw=0.8)
@@ -242,7 +251,10 @@ for length in (32, 128, 512):
     window = signal.windows.hann(length, sym=False)
     covariance = ar ** np.abs(k[:, None] - k) / (1 - ar**2)
     expected_dc = (window @ covariance @ window) / (window @ window)
-    print(f"{length:3d} samples: expected DC {expected_dc:6.1f}, true PSD {1 / (1 - ar)**2:.1f}")
+    print(
+        f"{length:3d} samples: expected DC {expected_dc:6.1f}, true PSD "
+        f"{1 / (1 - ar)**2:.1f}"
+    )
 ```
 
 A note on units: with `fs=2*np.pi` and `return_onesided=False`, `welch` returns a
@@ -315,7 +327,10 @@ for ax, (name, b, a_) in zip(axes, cases):
     ax.semilogy(f[keep], S_theory, lw=1.2)
     ax.set_title(name, fontsize=10); ax.set_xlabel(r"$\omega$")
     big = S_theory > 0.1 * S_theory.max()
-    print(f"{name}: median |estimate/theory - 1| = {np.median(np.abs(S_est[big] / S_theory[big] - 1)):.3f}")
+    print(
+        f"{name}: median |estimate/theory - 1| = "
+        f"{np.median(np.abs(S_est[big] / S_theory[big] - 1)):.3f}"
+    )
     assert np.median(np.abs(S_est[big] / S_theory[big] - 1)) < 0.1
 plt.tight_layout()
 plt.show()
@@ -340,8 +355,13 @@ of the same power: an SNR of 0 dB.
 #| fig-cap: "A signal of three tones below $0.1\\pi$ in white noise at 0 dB SNR (top), and after a 201-tap low-pass FIR filter with cut-off $0.12\\pi$ (bottom, the clean signal dashed). The filter's delay of 100 samples has been compensated."
 N = 1 << 16
 n = np.arange(N)
-s = (np.cos(0.02 * np.pi * n) + 0.7 * np.cos(0.05 * np.pi * n + 1) + 0.5 * np.cos(0.09 * np.pi * n + 2))
-sigma2 = np.mean(s ** 2)                                          # noise power = signal power
+s = (
+    np.cos(0.02 * np.pi * n)
+    + 0.7 * np.cos(0.05 * np.pi * n + 1)
+    + 0.5 * np.cos(0.09 * np.pi * n + 2)
+)
+# noise power = signal power
+sigma2 = np.mean(s ** 2)
 w_noise = rng.normal(0, np.sqrt(sigma2), N)
 r = s + w_noise
 
@@ -359,8 +379,12 @@ reconstruction_db = 10 * np.log10(np.mean(s[interior] ** 2) /
 predicted_noise = sigma2 * np.sum(h ** 2)                        # Theorem: σ² Σ h²
 print(f"SNR in {snr_in:+.3f} dB, SNR out {snr_out:.1f} dB")
 print(f"original signal to reconstruction error: {reconstruction_db:.1f} dB")
-print(f"noise power after the filter: measured {np.mean(w_out ** 2):.4f}, predicted {predicted_noise:.4f}")
-assert np.isclose(np.mean(w_out[500:-500] ** 2), predicted_noise, rtol=0.08)    # the filtered noise has about 1.6 % of statistical error
+print(
+    f"noise power after the filter: measured {np.mean(w_out ** 2):.4f}, predicted "
+    f"{predicted_noise:.4f}"
+)
+# the filtered noise has about 1.6 % of statistical error
+assert np.isclose(np.mean(w_out[500:-500] ** 2), predicted_noise, rtol=0.08)
 
 fig, axes = plt.subplots(2, 1, figsize=(7, 4.5), sharex=True, sharey=True)
 axes[0].plot(n[:1500], r[:1500], lw=0.6)
@@ -384,10 +408,14 @@ second ratio also penalises changes the filter makes to the useful waveform.
 ## Wiener frequency response
 
 Let $s$ and $w$ be zero-mean, jointly WSS and uncorrelated at every lag, with
-summable autocorrelations, and let $r=s+w$. Among unconstrained frequency
-responses the spectrum of the squared-error criterion is minimised by
-$H=S_s/(S_s+S_w)$ wherever the denominator is positive. A zero denominator
-means both processes have zero power there and we may set $H=0$.
+summable autocorrelations, and let $r=s+w$ be filtered by a filter with
+frequency response $H$. Among all $H$, with no constraint of causality, the
+power of the error $(h * r)[n] - s[n]$ is minimised by
+$$
+H(e^{j\omega}) = \frac{S_s(e^{j\omega})}{S_s(e^{j\omega})+S_w(e^{j\omega})}
+$$
+wherever the denominator is positive. Where it is zero, both processes have no
+power and we may set $H=0$.
 :::
 
 ::: {.proof}
@@ -434,7 +462,11 @@ rng = np.random.default_rng(1)
 fc = 0.12
 N = 1 << 15
 n = np.arange(N)
-s = np.cos(0.02 * np.pi * n) + 0.7 * np.cos(0.05 * np.pi * n + 1) + 0.5 * np.cos(0.09 * np.pi * n + 2)
+s = (
+    np.cos(0.02 * np.pi * n)
+    + 0.7 * np.cos(0.05 * np.pi * n + 1)
+    + 0.5 * np.cos(0.09 * np.pi * n + 2)
+)
 r = s + rng.normal(0, np.sqrt(np.mean(s ** 2)), N)
 h = signal.firwin(201, fc)
 out = np.convolve(r, h)[100: 100 + N]
@@ -477,7 +509,10 @@ for step in (0.005, 0.03, 0.12):
     mse_lms = np.mean((residual_lms - tone_lms).reshape(-1, 500)**2, axis=1)
     reached = np.flatnonzero(mse_lms < 0.005)
     first_lms = str(reached[0]) if reached.size else "none"
-    print(f"step {step:.3f}: first low-error block {first_lms}, final MSE {mse_lms[-4:].mean():.5f}")
+    print(
+        f"step {step:.3f}: first low-error block {first_lms}, final MSE "
+        f"{mse_lms[-4:].mean():.5f}"
+    )
 ```
 
 Compare how quickly the error falls and how much of it remains. The modem
@@ -586,15 +621,21 @@ def welch_half_overlap(x, window, rate):
 
 frequencies, p_test = welch_half_overlap(test, window_lab, rate_lab)
 _, p_reference = welch_half_overlap(reference, window_lab, rate_lab)
-_, scipy_check = signal.welch(test[:2 * length_lab], rate_lab, window=window_lab, detrend=False)
+_, scipy_check = signal.welch(
+    test[: 2 * length_lab], rate_lab, window=window_lab, detrend=False
+)
 _, our_check = welch_half_overlap(test[:2 * length_lab], window_lab, rate_lab)
 assert np.allclose(scipy_check, our_check, rtol=1e-9, atol=1e-14)
-segment_powers = [np.sum((test[start:start + length_lab] * window_lab)**2) / np.sum(window_lab**2)
-                  for start in range(0, len(test) - length_lab + 1, length_lab // 2)]
+segment_powers = [
+    np.sum((test[start : start + length_lab] * window_lab) ** 2) / np.sum(window_lab**2)
+    for start in range(0, len(test) - length_lab + 1, length_lab // 2)
+]
 df_lab = frequencies[1] - frequencies[0]
 assert np.isclose(p_test.sum() * df_lab, np.mean(segment_powers))
 band = (frequencies >= 95) & (frequencies <= 150)
-print(f"clipped PCM samples: {np.count_nonzero((pcm_lab == -32768) | (pcm_lab == 32767))}")
+print(
+    f"clipped PCM samples: {np.count_nonzero((pcm_lab == -32768) | (pcm_lab == 32767))}"
+)
 print(f"95–150 Hz power: test {df_lab * p_test[band].sum():.6f}, "
       f"control {df_lab * p_reference[band].sum():.6f} FS squared")
 fig, ax = plt.subplots()
@@ -675,11 +716,10 @@ See @sec-solution-10 for a worked solution.
 5. **Welch's trade-off.** For a signal made of two close tones in white noise,
    find the segment length in `signal.welch` that best shows both tones, for
    $N = 4096$ and for $N = 65536$ samples.
-6. **Wiener filter.** For $r = s + w$ with $s$ and $w$ uncorrelated WSS processes,
-   show that the frequency response minimising $\mathbb{E}[(y[n] - s[n])^2]$ at every
-   frequency is $H = S_s/(S_s + S_w)$, assuming the optimisation can be done
-   frequency by frequency. Apply it to an AR(1) signal with $a = 0.95$ in white
-   noise, and compare its output SNR with that of the best low-pass filter.
+6. **The price of a wrong model.** Design the filter of @prp-wiener-response
+   for an AR(1) signal with $a = 0.95$ in white noise of variance 1. Apply it to
+   signals with $a = 0.5, 0.8, 0.99$ instead. How much output SNR is lost in
+   each case compared with the filter designed for the right $a$?
 7. **Ergodicity can fail.** Let $x[n] = A$ for all $n$, where $A$ is a single random
    variable with mean 0 and variance 1. Show that $x$ is WSS, compute $r_x$, and
    show that time averages of one realisation do not converge to $\mathbb{E}[x[n]] = 0$.

@@ -8,6 +8,37 @@ import numpy as np
 from scipy import stats, special
 ```
 
+## Notation {#sec-notation}
+
+| symbol | meaning | introduced in |
+|------|----------------|------|
+| $x[n]$, $x(t)$ | discrete-time and continuous-time signal | @def-discrete-time-signal |
+| $j$ | imaginary unit, $j^2 = -1$ | @def-complex |
+| $\bar z$, $\lvert z\rvert$, $\arg z$ | conjugate, modulus, argument | @def-conjugate-modulus |
+| $\mathcal{S}^k$ | delay by $k$ samples | @def-elementary-operators |
+| $\delta[n]$, $u[n]$ | unit impulse and unit step | @def-basic-signals |
+| $\langle\mathbf{x},\mathbf{y}\rangle$, $\|\mathbf{x}\|$ | inner product and norm | @def-inner-product |
+| $\omega$ | digital frequency, rad/sample | @sec-discrete-time-signals |
+| $f$, $F_s$ | frequency and sampling frequency, Hz | @sec-what-is-dsp |
+| $T_s$, $T$ | sampling period $1/F_s$, seconds | @sec-what-is-dsp |
+| $\Omega$ | analog frequency, rad/s | @sec-sampling |
+| $X[k]$ | DFT of a vector | @def-dft |
+| $X(e^{j\omega})$ | DTFT of a sequence | @def-dtft |
+| $X(f)$ | Fourier transform of $x(t)$ | @def-fourier-transform |
+| $X(z)$ | z-transform | @def-z-transform |
+| $x * h$ | convolution | @sec-lti |
+| $h$, $H$ | impulse response; frequency response or transfer function | @def-impulse-response |
+| $\mathbb{E}$, $\operatorname{Var}$, $\sigma^2$ | expectation and variance | @sec-noise |
+| $r_x[k]$, $S_x$ | autocorrelation and power spectral density | @def-psd |
+
+: Symbols used throughout the book. {#tbl-notation}
+
+A few letters have a local meaning, stated where they are used. $\Delta$ is the
+quantization step (@sec-what-is-dsp, @sec-quantization), the first difference
+(@sec-discrete-time-signals) or a small interval. $\beta$ is a roll-off factor
+and a loop gain (@sec-modem), a pluck position (@sec-pedalboard) or a
+modulation index (@sec-sdr).
+
 ## Sums
 
 **Finite geometric series.** For a complex $w \ne 1$ and $N \ge 1$,
