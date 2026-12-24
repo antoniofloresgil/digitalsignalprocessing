@@ -26,6 +26,10 @@ or normalisation.
   that states the license.
 - **License of the RF dataset** — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Copyright © 2026 Mays Jalal.
+- **Availability** — Checked on 24 December 2026: Zenodo lists the creator of the record
+  as "Jasim, May", and access to the files of every record of the dataset is now
+  restricted, so the links to them ask for a login. The excerpt here was taken while
+  the files were public under the license above.
 - **Capture** — Outdoor, non-elevated measurement, Baghdad, 2 June 2026, evening, RTL-SDR V3
   with a telescopic antenna, GNU Radio with the Osmocom source, manual gains of 40 dB (RF),
   30 dB (IF) and 20 dB (baseband). The tuner centre is 100.5 MHz and the sample rate

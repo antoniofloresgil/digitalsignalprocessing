@@ -144,7 +144,7 @@ exact = np.cos(0.2 * np.pi * np.arange(1600) / L) + 0.5 * np.sin(
 )
 err = np.abs(interp[delay:delay + 1400][200:] - exact[:1400][200:]).max()
 print(f"max interpolation error (after the start-up): {err:.1e}")
-assert err < 1e-2
+assert err < 1e-2, "the resampling error is too large"
 ```
 
 ## Rational rate changes
@@ -181,7 +181,8 @@ print(
     f"{len(tone)} samples in, {len(converted)} samples out; SNR of the conversion "
     f"{snr:.1f} dB"
 )
-assert len(converted) == f_out and snr > 60
+assert len(converted) == f_out and snr > 60, (
+    "the rate or the SNR of the conversion is wrong")
 ```
 
 ## Efficient implementation: noble identities and polyphase filters
@@ -241,7 +242,8 @@ def decimate_polyphase(x, h, M):
 M = 16
 h = signal.firwin(1023, 1 / M)
 x = rng.normal(size=1 << 18)
-assert np.allclose(decimate_naive(x, h, M), decimate_polyphase(x, h, M))
+assert np.allclose(decimate_naive(x, h, M), decimate_polyphase(x, h, M)), (
+    "polyphase and direct decimation differ")
 t_naive = timeit(lambda: decimate_naive(x, h, M), number=3) / 3
 t_poly = timeit(lambda: decimate_polyphase(x, h, M), number=3) / 3
 print(f"naive {1000 * t_naive:.1f} ms, polyphase {1000 * t_poly:.1f} ms "
@@ -328,7 +330,8 @@ plt.show()
 slope_plain = np.polyfit(np.log2(ratios), snr_plain, 1)[0]
 slope_sd = np.polyfit(np.log2(ratios), snr_sd, 1)[0]
 print(f"gain per doubling: plain {slope_plain:.2f} dB, sigma-delta {slope_sd:.2f} dB")
-assert abs(slope_plain - 3.01) < 0.3 and 7.5 < slope_sd < 10
+assert abs(slope_plain - 3.01) < 0.3 and 7.5 < slope_sd < 10, (
+    "the noise slopes per octave are not as expected")
 ```
 
 The measured slopes match the predictions; the sigma-delta slope is slightly
@@ -373,6 +376,36 @@ plt.ylabel("omega / pi (at the new rate)"); plt.show()
 ```
 :::
 ::::
+
+## Worked example
+
+::: {#exm-worked-cd-to-48}
+## From 44.1 kHz to 48 kHz
+
+Plan the conversion and count its cost.
+
+**Solution.** $48000/44100 = 160/147$: up-sample by $L = 160$, filter,
+down-sample by $M = 147$. The intermediate rate is
+$160 \times 44.1 = 7056$ kHz, and the filter must cut at
+$\min(\pi/160, \pi/147) = \pi/160$. Take $3201$ coefficients. Running them at
+the intermediate rate would need $3201 \times 7\,056\,000 = 2.3 \times 10^{10}$
+multiplications per second. A polyphase implementation uses only the
+coefficients that meet a nonzero input, about $3201/160 = 20$ for each output,
+that is, under one million per second.
+:::
+
+```{python}
+h_ex = signal.firwin(3201, 1 / 160, window=("kaiser", 8.0))
+t_in_ex = np.arange(4410) / 44_100
+x_ex = np.cos(2 * np.pi * 1000 * t_in_ex)
+y_ex = signal.resample_poly(x_ex, 160, 147, window=h_ex)
+ideal_ex = np.cos(2 * np.pi * 1000 * np.arange(y_ex.size) / 48_000)
+error_ex = np.max(np.abs(y_ex - ideal_ex)[100:-100])
+assert y_ex.size == 4800 and error_ex < 1e-2, (
+    "the length or the error of the conversion is wrong")
+print(f"direct: {3201 * 7_056_000:.1e}/s, polyphase: {3201 / 160 * 48_000:.1e}/s")
+print(f"largest error away from the ends: {error_ex:.1e}")
+```
 
 ## Summary
 

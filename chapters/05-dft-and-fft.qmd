@@ -115,11 +115,13 @@ N = 16
 W = dft_matrix(N)
 x = rng.normal(size=N) + 1j * rng.normal(size=N)
 
-assert np.allclose(W @ W.conj().T, N * np.eye(N))                 # orthogonality
+assert np.allclose(W @ W.conj().T, N * np.eye(N)), (
+    "the Fourier vectors are not orthogonal")                 # orthogonality
 # same convention as NumPy
-assert np.allclose(W @ x, np.fft.fft(x))
-assert np.allclose(W.conj().T @ (W @ x) / N, x)                   # inversion
-assert np.allclose(np.fft.ifft(np.fft.fft(x)), x)
+assert np.allclose(W @ x, np.fft.fft(x)), "the matrix DFT differs from np.fft"
+# inversion
+assert np.allclose(W.conj().T @ (W @ x) / N, x), "the inverse matrix does not recover x"
+assert np.allclose(np.fft.ifft(np.fft.fft(x)), x), "ifft does not undo fft"
 print("all checks passed for N =", N)
 ```
 
@@ -264,16 +266,21 @@ k = np.arange(N)
 WN = np.exp(-2j * np.pi / N)
 
 # 1
-assert np.allclose(np.fft.fft(2 * x + 3j * y), 2 * X + 3j * Y)
+assert np.allclose(np.fft.fft(2 * x + 3j * y), 2 * X + 3j * Y), (
+    "the DFT is not linear here")
 # 2
-assert np.allclose(np.fft.fft(np.roll(x, m)), WN ** (k * m) * X)
+assert np.allclose(np.fft.fft(np.roll(x, m)), WN ** (k * m) * X), (
+    "the shift property fails")
 # 3
-assert np.allclose(np.fft.fft(np.exp(2j * np.pi * k0 * k / N) * x), np.roll(X, k0))
+assert np.allclose(np.fft.fft(np.exp(2j * np.pi * k0 * k / N) * x), np.roll(X, k0)), (
+    "the modulation property fails")
 # 4
-assert np.allclose(X[(N - k) % N], np.conj(X))
+assert np.allclose(X[(N - k) % N], np.conj(X)), "conjugate symmetry fails"
 # 5
-assert np.isclose(np.sum(np.abs(x) ** 2), np.sum(np.abs(X) ** 2) / N)
-assert np.isclose(np.vdot(y, x), np.vdot(Y, X) / N)
+assert np.isclose(np.sum(np.abs(x) ** 2), np.sum(np.abs(X) ** 2) / N), (
+    "Parseval's identity fails")
+assert np.isclose(np.vdot(y, x), np.vdot(Y, X) / N), (
+    "the inner product is not preserved")
 print("properties 1-5 verified")
 ```
 
@@ -318,7 +325,7 @@ def circular_convolution(x, y):
 x, y = rng.normal(size=32), rng.normal(size=32)
 assert np.allclose(
     circular_convolution(x, y), np.fft.ifft(np.fft.fft(x) * np.fft.fft(y)).real
-)
+), "circular convolution differs from the DFT product"
 print("circular convolution theorem verified")
 ```
 
@@ -379,7 +386,7 @@ def fft_radix2(x):
     return np.concatenate([E + twiddle, E - twiddle])
 
 x = rng.normal(size=1024)
-assert np.allclose(fft_radix2(x), np.fft.fft(x))
+assert np.allclose(fft_radix2(x), np.fft.fft(x)), "our FFT differs from np.fft"
 print("radix-2 FFT agrees with numpy.fft for N = 1024")
 ```
 
@@ -480,10 +487,11 @@ for ax, (title, y) in zip(axes, [("linear, length 34", linear),
 plt.tight_layout()
 plt.show()
 
-assert np.allclose(fft_circular(x, h, 34), linear)
+assert np.allclose(fft_circular(x, h, 34), linear), (
+    "circular convolution does not equal the linear one")
 assert np.allclose(fft_circular(x, h, 64)[:34], linear) and np.allclose(
     fft_circular(x, h, 64)[34:], 0
-)
+), "the padded result is not the linear convolution"
 ```
 
 ### Fast convolution in practice
@@ -504,7 +512,8 @@ room = rng.normal(size=fs) * np.exp(-t / 0.15)
 
 t_direct = timeit(lambda: np.convolve(dry, room), number=1)
 t_fft = timeit(lambda: signal.fftconvolve(dry, room), number=3) / 3
-assert np.allclose(np.convolve(dry, room), signal.fftconvolve(dry, room))
+assert np.allclose(np.convolve(dry, room), signal.fftconvolve(dry, room)), (
+    "FFT convolution differs from direct convolution")
 print(f"direct convolution: {t_direct * 1000:8.1f} ms")
 print(
     f"FFT convolution   : {t_fft * 1000:8.1f} ms   ({t_direct / t_fft:.0f} times faster)"
@@ -517,6 +526,34 @@ FFT wins by orders of magnitude. For signals that never end, the input is cut
 into blocks that are convolved separately and stitched back together (the
 *overlap-add* method). @sec-block-lab implements it for a recorded signal
 and tests whether changing the block length changes the answer.
+
+## Worked example
+
+::: {#exm-worked-four-point}
+## A four-point DFT by hand
+
+Compute the DFT of $\mathbf{x} = (1, 2, 3, 4)$, and use it to convolve
+$\mathbf{x}$ circularly with $\mathbf{h} = (1, 1, 0, 0)$.
+
+**Solution.** For $N = 4$ the exponentials $e^{-j2\pi kn/4} = (-j)^{kn}$ are
+$\pm1$ and $\pm j$. The sums give
+$$
+X = (10,\; -2 + 2j,\; -2,\; -2 - 2j), \qquad H = (2,\; 1 - j,\; 0,\; 1 + j).
+$$
+As a check, Parseval: $\sum|x[n]|^2 = 30$ and
+$\tfrac14(100 + 8 + 4 + 8) = 30$. The product is $XH = (20, 4j, 0, -4j)$, whose
+inverse DFT is $(5, 3, 5, 7)$. Directly, $y[n] = x[n] + x[(n - 1) \bmod 4]$,
+which gives the same: the first output, $1 + 4$, wraps around.
+:::
+
+```{python}
+X_ex = np.fft.fft([1, 2, 3, 4])
+H_ex = np.fft.fft([1, 1, 0, 0])
+y_ex = np.fft.ifft(X_ex * H_ex)
+assert np.allclose(X_ex, [10, -2 + 2j, -2, -2 - 2j]), "the DFTs of x and h are wrong"
+assert np.allclose(y_ex, [5, 3, 5, 7]), "the circular convolution is wrong"
+print(np.round(y_ex.real, 10))
+```
 
 ## Summary
 

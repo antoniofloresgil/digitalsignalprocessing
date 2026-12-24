@@ -127,7 +127,7 @@ for name, f in notes.items():
     scores[name] = np.hypot(similarity(recording, c), similarity(recording, s))
     print(f"  {name}    {scores[name]:.3f}")
 
-assert max(scores, key=scores.get) == "G"
+assert max(scores, key=scores.get) == "G", "the best match is not the note G"
 ```
 
 The noise has more than four times the energy of the tone, so the recording
@@ -225,10 +225,11 @@ C = np.where(kk == 0, np.sqrt(1 / N), np.sqrt(2 / N)) * np.cos(
 )
 # row k of C is the basis vector c_k
 
-assert np.allclose(C @ C.T, np.eye(N))                                # orthonormal
+# orthonormal
+assert np.allclose(C @ C.T, np.eye(N)), "the DCT matrix is not orthogonal"
 x = rng.normal(size=N)
 # SciPy computes the same coefficients
-assert np.allclose(C @ x, fft.dct(x, norm="ortho"))
+assert np.allclose(C @ x, fft.dct(x, norm="ortho")), "our DCT differs from SciPy's"
 print("max |C C^T - I| =", np.abs(C @ C.T - np.eye(N)).max())
 ```
 
@@ -279,7 +280,8 @@ for ax, K in zip(axes, [2, 4, 8]):
     alpha_K[keep] = alpha[keep]
     x_K = C.T @ alpha_K                                 # back to samples
     error = np.sum((x - x_K) ** 2)
-    assert np.isclose(error, np.sum(alpha ** 2) - np.sum(alpha_K ** 2))   # Parseval
+    assert np.isclose(error, np.sum(alpha ** 2) - np.sum(alpha_K ** 2)), (
+        "the error energy differs from the dropped coefficients")   # Parseval
     ax.plot(n, x, color="0.7")
     ax.plot(n, x_K)
     ax.set_title(f"K = {K}: error {error:.1f}", fontsize=10)
@@ -376,7 +378,8 @@ residual = users - fit
 
 print("coefficients:", c.round(2))
 print("A^T r (should be ~0):", (A.T @ residual).round(6))
-assert np.allclose(A.T @ residual, 0, atol=1e-6 * np.linalg.norm(users))
+assert np.allclose(A.T @ residual, 0, atol=1e-6 * np.linalg.norm(users)), (
+    "the residual is not orthogonal to the model")
 
 fig, axes = plt.subplots(2, 1, figsize=(7, 4.5), sharex=True, height_ratios=[2, 1])
 axes[0].plot(days, users, ".", color="0.6", label="data")
@@ -516,7 +519,7 @@ r_rs = signal.correlate(r, s, mode="full")
 lags = signal.correlation_lags(r.size, s.size, mode="full")
 d_hat = lags[np.argmax(r_rs)]
 print("estimated delay:", d_hat)
-assert d_hat == d_true
+assert d_hat == d_true, "the estimated delay is wrong"
 
 fig, axes = plt.subplots(3, 1, figsize=(7, 6))
 axes[0].step(np.arange(s.size), s, where="mid")
@@ -567,7 +570,7 @@ search = (lags >= 5) & (lags <= 200)
 peaks, _ = signal.find_peaks(r_xx[search], height=0.8 * r_xx[search].max())
 estimated = lags[search][peaks[0]]
 print("estimated period:", estimated)
-assert estimated == period
+assert estimated == period, "the estimated period is wrong"
 
 fig, axes = plt.subplots(2, 1, figsize=(7, 4.5))
 axes[0].plot(x, lw=0.7)
@@ -606,6 +609,35 @@ plt.show()
 ```
 :::
 ::::
+
+## Worked example
+
+::: {#exm-worked-projection}
+## Projecting on a plane
+
+Approximate $\mathbf{x} = (3, 1, 4, 1)$ as well as possible by a combination of
+$\mathbf{v}_1 = (1, 1, 1, 1)$ and $\mathbf{v}_2 = (1, -1, 1, -1)$.
+
+**Solution.** The two vectors are orthogonal,
+$\langle\mathbf{v}_1, \mathbf{v}_2\rangle = 0$, and both have squared norm 4. By
+@thm-best-approximation each coefficient can be computed on its own:
+$$
+a_1 = \frac{\langle\mathbf{x}, \mathbf{v}_1\rangle}{4} = \frac94, \qquad
+a_2 = \frac{\langle\mathbf{x}, \mathbf{v}_2\rangle}{4} = \frac54,
+$$
+so the approximation is $(3.5, 1, 3.5, 1)$. The error
+$(-0.5, 0, 0.5, 0)$, of energy $0.5$, is orthogonal to both vectors. The first
+term is the mean of the signal and the second its fastest oscillation.
+:::
+
+```{python}
+x_ex = np.array([3, 1, 4, 1])
+V_ex = np.array([[1, 1, 1, 1], [1, -1, 1, -1]])
+p_ex = (V_ex @ x_ex / 4) @ V_ex
+assert np.allclose(p_ex, [3.5, 1, 3.5, 1]) and np.allclose(V_ex @ (x_ex - p_ex), 0), (
+    "the projection or its error is wrong")
+print(p_ex, np.sum((x_ex - p_ex)**2))
+```
 
 ## Summary
 

@@ -236,7 +236,7 @@ ax.plot(omega[::20], X_d.real, ".", color="C3")
 ax.set_xlabel(r"$\omega$")
 plt.show()
 
-assert np.allclose(X_d.real, P[::20], atol=2e-3)
+assert np.allclose(X_d.real, P[::20], atol=2e-3), "the spectrum of the samples is wrong"
 ```
 
 ### The anti-aliasing filter
@@ -342,7 +342,7 @@ plt.show()
 
 err_fd, err_fir = np.abs(d_fd - dx_true)[mid].max(), np.abs(d_fir - dx_true)[mid].max()
 print(f"max derivative error: first difference {err_fd:.3f}, 31-tap FIR {err_fir:.4f}")
-assert err_fir < err_fd / 10
+assert err_fir < err_fd / 10, "the FIR differentiator is not clearly better"
 ```
 
 The first difference is late by half a sample and wrong at the higher
@@ -379,7 +379,7 @@ print(
     f"max error of the fractional delay by {d} samples: "
     f"{np.abs(delayed - exact)[mid].max():.1e}"
 )
-assert np.abs(delayed - exact)[mid].max() < 1e-3
+assert np.abs(delayed - exact)[mid].max() < 1e-3, "the fractional delay is not accurate"
 ```
 
 :::: {.content-visible when-format="html"}
@@ -460,8 +460,9 @@ x_am = envelope * np.cos(2 * np.pi * 100 * n / n.size)
 x_a = signal.hilbert(x_am)
 
 freq = np.diff(np.unwrap(np.angle(x_a))) / (2 * np.pi) * n.size    # cycles per record
-assert np.allclose(x_a.real, x_am)
-assert np.allclose(np.abs(x_a), envelope) and np.allclose(freq, 100)
+assert np.allclose(x_a.real, x_am), "the real part of the analytic signal is not x"
+assert np.allclose(np.abs(x_a), envelope) and np.allclose(freq, 100), (
+    "the envelope or the frequency is wrong")
 
 fig, ax = plt.subplots()
 ax.plot(n[:500], x_am[:500], lw=0.8, label="signal")
@@ -495,7 +496,7 @@ for clock_tone in (1000, 10000):
     assert (
         np.max(abs(error_clock - linear_error))
         <= (2 * np.pi * clock_tone * 100e-9) ** 2 / 2
-    )
+    ), "the clock error exceeds its bound"
     print(
         f"{clock_tone:5d} Hz: clock-induced RMS error "
         f"{np.sqrt(np.mean(error_clock**2)):.6f}"
@@ -504,6 +505,31 @@ for clock_tone in (1000, 10000):
 
 These errors exist even before amplitude is rounded. @sec-quantization
 changes the sample values on an ideal clock and models that error separately.
+
+## Worked example
+
+::: {#exm-worked-product}
+## The sampling rate of a product
+
+Which sampling rates are safe for
+$x(t) = \cos(2\pi\,100t)\cos(2\pi\,300t)$, and what appears at 500 Hz?
+
+**Solution.** The product formula gives
+$x(t) = \tfrac12\cos(2\pi\,200t) + \tfrac12\cos(2\pi\,400t)$. The highest
+frequency is 400 Hz, not 300, so @thm-sampling asks for $F_s > 800$ Hz. At
+$F_s = 500$ Hz the 200 Hz component survives, but the 400 Hz one has the same
+samples as a tone at $500 - 400 = 100$ Hz. Multiplying signals widens their
+band.
+:::
+
+```{python}
+n_ex = np.arange(100)
+t_ex = n_ex / 500
+x_ex = np.cos(2 * np.pi * 100 * t_ex) * np.cos(2 * np.pi * 300 * t_ex)
+seen_ex = 0.5 * np.cos(2 * np.pi * 200 * t_ex) + 0.5 * np.cos(2 * np.pi * 100 * t_ex)
+assert np.allclose(x_ex, seen_ex), "the samples are not those of the two tones"
+print("at 500 Hz the samples are those of tones at 100 and 200 Hz")
+```
 
 ## Summary
 

@@ -173,7 +173,8 @@ for bits in [4, 6, 8, 12, 16]:
     predicted = 6.02 * bits + 1.76
     print(f"{bits:5d}   {measured:7.2f}   {predicted:7.2f}")
     if bits >= 6:
-        assert abs(measured - predicted) < 0.3
+        assert abs(measured - predicted) < 0.3, (
+            "the measured SNR differs from the prediction")
 ```
 
 The formula assumes a **full-scale** signal. A sinusoid of amplitude $aA$, with
@@ -319,7 +320,7 @@ acc = np.float32(0)
 for _ in range(100_000):
     acc += np.float32(0.1)
 print(f"0.1 added 100,000 times in float32: {acc:.2f}")
-assert abs(acc - 10_000) > 1
+assert abs(acc - 10_000) > 1, "float32 accumulation should show a visible error"
 ```
 
 ### Overflow
@@ -354,7 +355,7 @@ total = np.int16(0)
 for t in terms:
     total = np.add(total, t, dtype=np.int16)        # wraps around
     print(f"add {t:6d} -> {total:6d}")
-assert total == 25000
+assert total == 25000, "the overflows did not cancel"
 ```
 
 ### Rounding noise and limit cycles
@@ -403,7 +404,7 @@ for ax, a in zip(axes, [0.95, -0.95]):
     ax.plot(rounded, ".", ms=3)
     ax.set_title(f"a = {a}", fontsize=10); ax.set_xlabel("n")
     print(f"a = {a:5}: last outputs {rounded[-4:]}")
-    assert abs(rounded[-1]) == abs(rounded[-2]) > 0
+    assert abs(rounded[-1]) == abs(rounded[-2]) > 0, "the limit cycle did not appear"
 
 # rounding noise with a busy input
 a, step = 0.95, 2.0 ** -12
@@ -416,7 +417,7 @@ for i, v in enumerate(x_fp):
 noise = y_q - signal.lfilter([1], [1, -a], x_fp)
 model = step**2 / (12 * (1 - a**2))
 print(f"rounding noise power: measured {noise.var():.2e}, model {model:.2e}")
-assert 0.8 < noise.var() / model < 1.2
+assert 0.8 < noise.var() / model < 1.2, "the rounding noise differs from the model"
 plt.show()
 ```
 
@@ -460,7 +461,8 @@ def sar_adc(v, bits, v_min=-1.0, v_max=1.0):
 x = rng.uniform(-1, 1, 10_000)
 codes = np.array([sar_adc(v, 10) for v in x])
 step = 2 / 2 ** 10
-assert np.allclose(-1 + (codes + 0.5) * step, quantize(x, 10))
+assert np.allclose(-1 + (codes + 0.5) * step, quantize(x, 10)), (
+    "the SAR converter differs from the uniform quantizer")
 print("SAR conversion equals the uniform quantizer for 10 000 random inputs")
 ```
 
@@ -534,7 +536,8 @@ for ft in tones:
         f"{ft} Hz: measured {measured:6.2f} dB, predicted "
         f"{20 * np.log10(np.sinc(ft / fs)):6.2f} dB"
     )
-    assert abs(measured - 20 * np.log10(np.sinc(ft / fs))) < 0.1
+    assert abs(measured - 20 * np.log10(np.sinc(ft / fs))) < 0.1, (
+        "the droop differs from the sinc formula")
 ```
 
 Oversampling makes both problems smaller: if the DAC runs at a multiple of the
@@ -569,6 +572,31 @@ plt.ylim(1e-9, 1e-1); plt.legend(); plt.show()
 ```
 :::
 ::::
+
+## Worked example
+
+::: {#exm-worked-bits}
+## Choosing the number of bits
+
+A converter must give an SNR of at least 70 dB for sinusoids whose amplitude is
+half of full scale. How many bits are needed?
+
+**Solution.** By @prp-snr-sinusoid a full-scale sinusoid gives
+$6.02B + 1.76$ dB, and halving the amplitude costs $20\log_{10}2 = 6.02$ dB.
+So $6.02B + 1.76 - 6.02 \ge 70$, that is, $B \ge 12.33$: **13 bits**. The bit
+beyond 12 is spent on headroom.
+:::
+
+```{python}
+x_ex = 0.5 * np.cos(2 * np.pi * 0.1234567 * np.arange(100_000))
+snr_ex = {}
+for B_ex in [12, 13]:
+    step_ex = 2 / 2**B_ex
+    q_ex = step_ex * (np.floor(x_ex / step_ex) + 0.5)
+    snr_ex[B_ex] = 10 * np.log10(np.mean(x_ex**2) / np.mean((q_ex - x_ex)**2))
+    print(f"B = {B_ex}: {snr_ex[B_ex]:.1f} dB")
+assert snr_ex[12] < 70 < snr_ex[13], "13 bits should be the first to reach 70 dB"
+```
 
 ## Summary
 

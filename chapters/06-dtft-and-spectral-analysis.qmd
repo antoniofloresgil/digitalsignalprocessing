@@ -137,8 +137,10 @@ for ax in (ax1, ax2):
 plt.tight_layout()
 plt.show()
 
-assert np.allclose(np.abs(dtft(np.ones(N), np.arange(N), omega)), pulse_closed)
-assert np.allclose(dtft(0.8**n_long, n_long, omega), 1 / (1 - 0.8 * np.exp(-1j * omega)))
+assert np.allclose(np.abs(dtft(np.ones(N), np.arange(N), omega)), pulse_closed), (
+    "the pulse transform differs from its closed form")
+assert np.allclose(dtft(0.8**n_long, n_long, omega), 1 / (1 - 0.8 * np.exp(-1j * omega))), (
+    "the DTFT of the exponential is wrong")
 ```
 
 The pulse transform has a **main lobe** around $\omega = 0$, of width $4\pi/N$
@@ -188,7 +190,8 @@ ax.legend()
 plt.show()
 
 N = 128
-assert np.allclose(np.fft.fft(x, N), dtft(x, np.arange(L), 2 * np.pi * np.arange(N) / N))
+assert np.allclose(np.fft.fft(x, N), dtft(x, np.arange(L), 2 * np.pi * np.arange(N) / N)), (
+    "the DFT does not sample the DTFT")
 ```
 
 ## Leakage and windows
@@ -257,7 +260,8 @@ for name, (hw, sl) in results.items():
         f"{name:7s}: first zero at {hw * L / np.pi:.2f}·π/L, highest side lobe {sl:.1f} "
         f"dB"
     )
-assert abs(results["boxcar"][1] + 13.3) < 0.3 and abs(results["hann"][1] + 31.5) < 0.3
+assert abs(results["boxcar"][1] + 13.3) < 0.3 and abs(results["hann"][1] + 31.5) < 0.3, (
+    "the side lobe levels are not the expected ones")
 ```
 
 The effect on a real measurement: a strong tone and a weak one, 60 dB (a factor
@@ -388,7 +392,7 @@ def decode(x, tone=0.10, gap=0.05):
 
 decoded = decode(x)
 print("dialled:", number, " decoded:", decoded)
-assert decoded == number
+assert decoded == number, "the number was decoded wrongly"
 ```
 
 A real decoder also has to find the bursts. Square the samples and average
@@ -409,7 +413,7 @@ edges = np.flatnonzero(np.diff(np.r_[False, active, False]))
 keys_rx = "".join(decode_tone(variable[start:end]) for start, end in edges.reshape(-1, 2))
 print("detected windows (ms):", np.round(1000 * edges.reshape(-1, 2) / fs, 1))
 print("decoded:", keys_rx)
-assert keys_rx == "20#"
+assert keys_rx == "20#", "the keys were decoded wrongly"
 ```
 
 ### Resolution in time or in frequency
@@ -482,7 +486,8 @@ burst = 0.5 * np.sin(2 * np.pi * 1500 * t_edit) * ((0.2 <= t_edit) & (t_edit <= 
 received_edit = target + burst
 restored = short_time_edit(received_edit, sample_rate)
 edited = short_time_edit(received_edit, sample_rate, edit=True)
-assert np.allclose(restored, received_edit, atol=1e-12)
+assert np.allclose(restored, received_edit, atol=1e-12), (
+    "the edited signal was not restored")
 middle_burst = (0.24 < t_edit) & (t_edit < 0.36)
 for region in ((0.19 < t_edit) & (t_edit < 0.22), middle_burst):
     print(
@@ -585,7 +590,8 @@ limit = 2 * special.sici(np.pi)[0] / np.pi                    # 1 + 0.0895 * (ju
 for K in [21, 101, 1001]:
     tt = np.linspace(0, 0.05, 20001)
     print(f"K = {K:5d}: maximum {partial_sum(tt, K).max():.5f}   (limit {limit:.5f})")
-assert abs(partial_sum(np.linspace(0, 0.005, 20001), 1001).max() - limit) < 1e-3
+assert abs(partial_sum(np.linspace(0, 0.005, 20001), 1001).max() - limit) < 1e-3, (
+    "the overshoot differs from the Gibbs limit")
 ```
 
 The square wave has infinitely many harmonics, so no finite sum can represent it
@@ -680,6 +686,38 @@ approximately bandlimited, and anti-aliasing filters are always needed.
 @sec-spectral-lab follows the same steps on a measured recording. It
 calibrates the amplitude and PSD scales and compares an interference
 measurement on several frames.
+
+## Worked example
+
+::: {#exm-worked-resolution}
+## How long must the record be?
+
+A signal sampled at 8 kHz contains two tones of equal amplitude at 1000 and
+1040 Hz. How many samples are needed to see two peaks with a rectangular
+window?
+
+**Solution.** The main lobe of a rectangular window of $N$ samples reaches its
+first zero $F_s/N$ hertz from its centre. Asking the second tone to lie at
+least that far from the first gives $N \ge F_s/\Delta f = 8000/40 = 200$. This
+is a rule of thumb, since at the limit the outcome also depends on the phases.
+We check comfortably on both sides of it, with $N = 100$ and $N = 400$. Padding
+with zeros refines the drawing of the spectrum but does not change what can be
+resolved.
+:::
+
+```{python}
+def count_peaks_ex(N):
+    n = np.arange(N)
+    x = np.cos(2 * np.pi * 1000 * n / 8000) + np.cos(2 * np.pi * 1040 * n / 8000)
+    A = np.abs(np.fft.rfft(x, 1 << 14))
+    top = (A[1:-1] > A[:-2]) & (A[1:-1] > A[2:]) & (A[1:-1] > 0.5 * A.max())
+    return int(top.sum())
+
+for N_ex in [100, 400]:
+    print(f"N = {N_ex}: {count_peaks_ex(N_ex)} peak(s)")
+assert count_peaks_ex(100) == 1 and count_peaks_ex(400) == 2, (
+    "the number of peaks is not 1 and then 2")
+```
 
 ## Summary
 

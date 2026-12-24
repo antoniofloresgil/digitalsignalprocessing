@@ -135,8 +135,10 @@ ax.set_aspect("equal")
 ax.set_xlabel("real part"); ax.set_ylabel("imaginary part")
 plt.show()
 
-assert np.allclose(np.abs(powers), 0.9 ** np.arange(12))
-assert np.allclose(np.angle(powers[1:5]), np.radians(40) * np.arange(1, 5))
+assert np.allclose(np.abs(powers), 0.9 ** np.arange(12)), (
+    "the moduli of the powers are not 0.9^n")
+assert np.allclose(np.angle(powers[1:5]), np.radians(40) * np.arange(1, 5)), (
+    "the angles of the powers do not add up")
 ```
 
 ## The complex exponential and Euler's formula
@@ -200,7 +202,8 @@ print("\n      N   |(1 + jθ/N)^N - (cos θ + j sin θ)|")
 for N in [10, 100, 1000, 10000]:
     print(f"{N:7d}   {abs((1 + 1j * theta / N) ** N - target):.2e}")
 
-assert np.isclose(np.exp(1j * theta), target)
+assert np.isclose(np.exp(1j * theta), target), (
+    "Euler's formula does not give the target")
 ```
 
 The series converges very fast; the product slowly, with an error of order
@@ -291,7 +294,8 @@ ax2.set_title(r"$\cos(\omega n)$", fontsize=10)
 plt.tight_layout()
 plt.show()
 
-assert np.allclose((pos + neg) / 2, np.cos(omega * n))
+assert np.allclose((pos + neg) / 2, np.cos(omega * n)), (
+    "the mean of the two exponentials is not the cosine")
 ```
 
 ### Which frequencies are different?
@@ -539,7 +543,7 @@ total = phasor_1 + phasor_2
 
 direct = np.cos(2 * np.pi * f * n / fs) + 0.7 * np.cos(2 * np.pi * f * (n / fs - 0.0004))
 predicted = abs(total) * np.cos(2 * np.pi * f * n / fs + np.angle(total))
-assert np.allclose(direct, predicted)
+assert np.allclose(direct, predicted), "the direct and predicted sums differ"
 print(f"resulting amplitude {abs(total):.3f} (between {1 - 0.7:.1f} and {1 + 0.7:.1f}), "
       f"phase {np.degrees(np.angle(total)):.1f}°")
 ```
@@ -602,7 +606,8 @@ plt.show()
 
 for k in range(-20, 21):
     total = np.exp(1j * 2 * np.pi * k * np.arange(N) / N).sum()
-    assert np.isclose(total, N if k % N == 0 else 0, atol=1e-9)
+    assert np.isclose(total, N if k % N == 0 else 0, atol=1e-9), (
+        "the sum over a period is not N or 0")
 ```
 
 ## Complex vectors and the complex inner product
@@ -654,12 +659,36 @@ def complex_similarity(x, f):
 
 scores = {name: complex_similarity(recording, f) for name, f in notes.items()}
 print("  ".join(f"{k}: {v:.3f}" for k, v in scores.items()))
-assert max(scores, key=scores.get) == "G"
+assert max(scores, key=scores.get) == "G", "the best match is not the note G"
 ```
 
 Measuring the inner product of a signal with complex exponentials of many
 frequencies at once is the discrete Fourier transform, the subject of the
 next chapter.
+
+## Worked example
+
+::: {#exm-worked-phasors}
+## Adding two sinusoids
+
+Write $3\cos(\omega n) + 4\cos(\omega n + \pi/2)$ as a single sinusoid.
+
+**Solution.** By @prp-phasor-sum we add the phasors:
+$3e^{j0} + 4e^{j\pi/2} = 3 + 4j$. Its modulus is $5$ and its argument
+$\arctan(4/3) \approx 0.927$ rad, so the sum is
+$5\cos(\omega n + 0.927)$, for every $\omega$. The amplitudes do not add: two
+sinusoids a quarter of a period apart give $\sqrt{3^2 + 4^2}$, not $7$.
+:::
+
+```{python}
+n_ex = np.arange(100)
+w_ex = 0.37
+sum_ex = 3 * np.cos(w_ex * n_ex) + 4 * np.cos(w_ex * n_ex + np.pi / 2)
+phasor_ex = 3 + 4j
+assert np.allclose(sum_ex, abs(phasor_ex) * np.cos(w_ex * n_ex + np.angle(phasor_ex))), (
+    "the phasor sum is wrong")
+print(f"amplitude {abs(phasor_ex):.0f}, phase {np.angle(phasor_ex):.3f} rad")
+```
 
 ## Summary
 

@@ -271,7 +271,8 @@ leaky = signal.lfilter([1 - lam], [1, -lam], noisy)
 
 # the recursion and the convolution with the (truncated) impulse response agree
 h_leaky = (1 - lam) * lam ** np.arange(400)
-assert np.allclose(leaky, np.convolve(noisy, h_leaky)[: days.size])
+assert np.allclose(leaky, np.convolve(noisy, h_leaky)[: days.size]), (
+    "the recursion and the convolution differ")
 
 fig, ax = plt.subplots()
 ax.plot(days, noisy, color="0.75", lw=0.8, label="readings")
@@ -383,7 +384,8 @@ ax.plot(omega, H_li, label="leaky integrator"); ax.plot(w_test, g_li, ".", color
 ax.set_xlabel(r"$\omega$"); ax.set_ylabel(r"$|H(e^{j\omega})|$"); ax.legend()
 plt.show()
 
-assert np.allclose(g_li, np.abs((1 - lam) / (1 - lam * np.exp(-1j * w_test))), atol=2e-3)
+assert np.allclose(g_li, np.abs((1 - lam) / (1 - lam * np.exp(-1j * w_test))), atol=2e-3), (
+    "the measured gain differs from the formula")
 ```
 
 The moving average has zeros: sinusoids that complete a whole number of cycles
@@ -520,9 +522,12 @@ ax_f.set_xlim(0, 0.4)
 plt.tight_layout()
 plt.show()
 
-assert np.isclose(np.sum(fir_box**2), 1 / M)
-assert np.sum(fir_sinc**2) > 1 / fir_sinc.size
-assert signal.lfilter(fir_sinc, [1], np.ones(160)).max() > 1.05
+assert np.isclose(np.sum(fir_box**2), 1 / M), (
+    "the noise gain of the moving average is not 1/M")
+assert np.sum(fir_sinc**2) > 1 / fir_sinc.size, (
+    "the sinc filter should have a noise gain above 1/L")
+assert signal.lfilter(fir_sinc, [1], np.ones(160)).max() > 1.05, (
+    "the expected overshoot did not appear")
 ```
 
 The moving average also has a fast implementation. Consecutive outputs share
@@ -584,7 +589,8 @@ x_rt = np.random.default_rng(3).normal(size=300)
 h_rt = signal.firwin(31, 0.3)
 pedal = CircularFIR(h_rt)
 y_rt = np.array([pedal.process(v) for v in x_rt])
-assert np.allclose(y_rt, signal.lfilter(h_rt, [1], x_rt))
+assert np.allclose(y_rt, signal.lfilter(h_rt, [1], x_rt)), (
+    "the circular buffer differs from lfilter")
 
 Fs = 48000
 print(f"time per sample at {Fs} Hz: {1e6 / Fs:.1f} microseconds")
@@ -660,8 +666,8 @@ ax.semilogy(n[: M - 1], err_moving[: M - 1], ".", label="moving average")
 ax.set_xlabel("$n$"); ax.set_ylabel("distance to steady state"); ax.legend(fontsize=8)
 plt.show()
 
-assert np.all(err_leaky <= lam ** (n + 1) + 1e-12)
-assert err_moving[M - 1:].max() < 1e-12
+assert np.all(err_leaky <= lam ** (n + 1) + 1e-12), "the transient exceeds its bound"
+assert err_moving[M - 1:].max() < 1e-12, "the moving average transient did not end"
 print(f"samples until the leaky transient is below 1 %: {np.argmax(err_leaky < 0.01)}")
 ```
 
@@ -742,7 +748,8 @@ def theta(w):
 D_env = -(theta(w0 + d) - theta(w0 - d)) / (2 * d)
 D_car = -(theta(w0 + d) + theta(w0 - d)) / (2 * w0)
 predicted = 2 * np.cos(d * (n - D_env)) * np.cos(w0 * (n - D_car))
-assert np.allclose(y[200:], predicted[200:])             # after the transient
+assert np.allclose(y[200:], predicted[200:]), (
+    "the output differs from the two-delay prediction")  # after the transient
 
 fig, ax = plt.subplots()
 view = slice(200, 420)
@@ -788,7 +795,7 @@ for dt in [1e-4, 1e-5, 1e-6]:
     y = dt * np.convolve(x, h)[: t.size]
     errors.append(np.abs(y - (1 - np.exp(-t / RC))).max())
     print(f"{dt:9.0e}   {errors[-1]:.2e}")
-assert errors[2] < errors[1] < errors[0]
+assert errors[2] < errors[1] < errors[0], "the error does not decrease with the step"
 ```
 
 The error decreases in proportion to $\Delta$, as for any Riemann sum of a smooth
@@ -865,7 +872,7 @@ def output_snr(h, trials=2000):
 snr_ma, snr_mf = output_snr(np.ones(L) / L), output_snr(h_matched)
 print(f"output SNR: moving average {snr_ma:.2f}, matched filter {snr_mf:.2f}, "
       f"bound ||s||^2/σ^2 = {np.sum(pulse**2):.2f}")
-assert snr_mf > 5 * snr_ma
+assert snr_mf > 5 * snr_ma, "the matched filter is not clearly better"
 ```
 
 The moving average does even worse than one might expect: this pulse
@@ -875,6 +882,35 @@ up to the statistical error of the simulation.
 
 Receivers in radar, sonar and digital communications all start with a matched
 filter, and @sec-modem will build one.
+
+## Worked example
+
+::: {#exm-worked-first-order}
+## A first-order filter from end to end
+
+Analyse the causal filter $y[n] = \tfrac12 y[n - 1] + x[n]$: impulse response,
+stability, step response and gain at the lowest and highest frequencies.
+
+**Solution.** With $x = \delta$ the recursion gives $h[n] = (1/2)^n u[n]$. It is
+absolutely summable, $\sum h[n] = 2$, so the filter is stable (@thm-bibo). The
+step response is the running sum, $s[n] = 2 - (1/2)^n$. The frequency response
+is the geometric series
+$$
+H(e^{j\omega}) = \sum_{n \ge 0}\big(\tfrac12e^{-j\omega}\big)^n =
+\frac{1}{1 - \tfrac12e^{-j\omega}},
+$$
+equal to $2$ at $\omega = 0$ and to $2/3$ at $\omega = \pi$: a gentle low-pass
+filter.
+:::
+
+```{python}
+n_ex = np.arange(30)
+step_ex = signal.lfilter([1], [1, -0.5], np.ones(n_ex.size))
+assert np.allclose(step_ex, 2 - 0.5**n_ex), "the step response formula is wrong"
+_, H_ex = signal.freqz([1], [1, -0.5], worN=[0, np.pi])
+assert np.allclose(H_ex, [2, 2 / 3]), "the gains at 0 and pi are wrong"
+print(np.round(step_ex[:6], 4), np.round(np.abs(H_ex), 4))
+```
 
 ## Summary
 

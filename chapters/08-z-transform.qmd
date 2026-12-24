@@ -82,7 +82,8 @@ def ccde(b, a, x):
 
 b, a = [0.2, 0.3], [1.0, -0.9, 0.2]
 x = rng.normal(size=50)
-assert np.allclose(ccde(b, a, x), signal.lfilter(b, a, x))
+assert np.allclose(ccde(b, a, x), signal.lfilter(b, a, x)), (
+    "our recursion differs from lfilter")
 print("loop and lfilter agree")
 ```
 
@@ -218,7 +219,7 @@ h_formula = sum(ci * pi ** n for ci, pi in zip(c, p)).real
 h_formula[: len(f)] += np.real(f)
 h_loop = signal.lfilter(b, a, (n == 0).astype(float))
 print("poles:", np.round(p, 3), " moduli:", np.round(np.abs(p), 3))
-assert np.allclose(h_formula, h_loop)
+assert np.allclose(h_formula, h_loop), "the formula and the loop give different h"
 ```
 
 ```{python}
@@ -285,7 +286,8 @@ radius = np.array(
 inside = (np.abs(a2_grid) < 1) & (np.abs(a1_grid) < 1 + a2_grid)
 
 clear = np.abs(radius - 1) > 1e-6                       # ignore the boundary itself
-assert np.array_equal((radius < 1)[clear], inside[clear])
+assert np.array_equal((radius < 1)[clear], inside[clear]), (
+    "the poles do not predict stability")
 
 fig, ax = plt.subplots(figsize=(5, 3.2))
 ax.plot(a1_grid[radius < 1], a2_grid[radius < 1], ".", ms=2)
@@ -364,7 +366,7 @@ plt.show()
 
 residual = np.std((cleaned - ecg)[t > 1])
 print(f"error after the transient: {residual:.3f} (hum amplitude was 0.4)")
-assert residual < 0.05
+assert residual < 0.05, "the residual is too large"
 ```
 
 The closer $r$ is to 1, the narrower the notch, and the longer the transient,
@@ -483,10 +485,11 @@ b_ap, a_ap = [-0.5, 1.0], [1.0, -0.5]                   # all-pass with zero 2, 
 impulse = np.zeros(40); impulse[0] = 1
 h = signal.lfilter(b, a, impulse)
 h_min = signal.lfilter(b_min, a, impulse)
-assert np.allclose(h, signal.lfilter(b_ap, a_ap, h_min))             # H = Hmin * Hap
+assert np.allclose(h, signal.lfilter(b_ap, a_ap, h_min)), (
+    "the all-pass and minimum-phase cascade differs from h")  # H = Hmin * Hap
 w = np.linspace(0, np.pi, 200)
 assert np.allclose(np.abs(signal.freqz(b, a, w)[1]),
-                   np.abs(signal.freqz(b_min, a, w)[1]))
+                   np.abs(signal.freqz(b_min, a, w)[1])), "the magnitudes are not equal"
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 2.8))
 for response, label, marker in [(h, "original", "o"), (h_min, "minimum phase", "x")]:
@@ -531,8 +534,39 @@ print("stable:", np.all(np.abs(np.roots(a)) < 1))
 w, H = signal.freqz(b, a, worN=512)
 geometric = np.prod(np.abs(np.exp(1j * w)[:, None] - z_), axis=1) / \
             np.prod(np.abs(np.exp(1j * w)[:, None] - p_), axis=1)
-assert np.allclose(np.abs(H), geometric)
+assert np.allclose(np.abs(H), geometric), (
+    "the distances do not give the magnitude response")
 print("freqz agrees with the distances to poles and zeros")
+```
+
+## Worked example
+
+::: {#exm-worked-resonator}
+## From the difference equation to the impulse response
+
+Analyse the causal filter $y[n] = y[n - 1] - \tfrac12y[n - 2] + x[n]$.
+
+**Solution.** The transfer function is
+$H(z) = 1/(1 - z^{-1} + \tfrac12z^{-2})$. Its poles are the roots of
+$z^2 - z + \tfrac12$, namely $(1 \pm j)/2 = re^{\pm j\pi/4}$ with
+$r = 1/\sqrt2$. Both are inside the unit circle, so the filter is stable. A
+pair of complex poles gives a damped oscillation,
+$$
+h[n] = r^n\,\frac{\sin\big((n + 1)\pi/4\big)}{\sin(\pi/4)}\,u[n],
+$$
+which satisfies the recursion and starts with $h[0] = h[1] = 1$,
+$h[2] = 0.5$ and $h[3] = 0$. It oscillates at the angle of the poles and decays
+like their modulus.
+:::
+
+```{python}
+n_ex = np.arange(20)
+h_ex = signal.lfilter([1], [1, -1, 0.5], np.r_[1.0, np.zeros(19)])
+formula_ex = np.sqrt(0.5)**n_ex * np.sin((n_ex + 1) * np.pi / 4) / np.sin(np.pi / 4)
+assert np.allclose(h_ex, formula_ex), "the formula for h is wrong"
+assert np.allclose(np.abs(np.roots([1, -1, 0.5])), np.sqrt(0.5)), (
+    "the poles do not have modulus 1/sqrt(2)")
+print(np.round(h_ex[:8], 4))
 ```
 
 ## Summary

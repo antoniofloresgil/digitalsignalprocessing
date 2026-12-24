@@ -142,7 +142,7 @@ take_filtered = signal.sosfilt(highpass, take)
 pitch_before = autocorr_f0(take[steady], rate=take_rate)
 pitch_after = autocorr_f0(take_filtered[steady], rate=take_rate)
 print(f"pitch before: {pitch_before:.2f} Hz; after: {pitch_after:.2f} Hz")
-assert abs(pitch_after - pitch_before) < 2
+assert abs(pitch_after - pitch_before) < 2, "the effect changed the pitch"
 print(f"WAV format: mono, {take_rate} Hz, 16-bit PCM")
 ```
 
@@ -350,8 +350,9 @@ for m in (45, 57, 64, 69, 81):                        # A2, A3, E4, A4, A5
         f"{note_name(m):>6} {f0:8.2f} {D:4d} {g:7.5f} {np.abs(poles).max():13.5f} "
         f"{err_allpass:19.4f} ct {err_int:17.2f} ct"
     )
-    assert np.abs(poles).max() < 1                    # @prp-string (a)
-    assert abs(err_allpass) < 0.01                    # tuned to a hundredth of a cent
+    assert np.abs(poles).max() < 1, "the filter is unstable"  # @prp-string (a)
+    # tuned to a hundredth of a cent
+    assert abs(err_allpass) < 0.01, "the all-pass tuning error is too large"
 ```
 
 The pole of the string closest to the unit circle sits at the requested pitch to
@@ -373,7 +374,8 @@ for k in range(1, 9):
     p = poles[np.argmin(np.abs(np.angle(poles) * fs / (2 * np.pi) - k * f0))]
     measured, predicted = np.abs(p) ** T0, g * np.cos(np.pi * k * f0 / fs)
     print(f"{k:3d} {measured:20.5f} {predicted:19.5f}")
-    assert abs(measured - predicted) < 2e-4
+    assert abs(measured - predicted) < 2e-4, (
+        "the measured delay differs from the prediction")
 ```
 
 The first-order law is accurate to four decimals. Compare the first and the last rows: the eighth harmonic loses several times more
@@ -413,7 +415,7 @@ chord = strum(rng)
 print(f"melody: {len(dry) / fs:.1f} s, chord: {len(chord) / fs:.1f} s")
 assert (
     np.max(np.abs(dry)) == 1.0 and np.all(np.isfinite(dry)) and np.all(np.isfinite(chord))
-)
+), "the output is not normalised or not finite"
 ```
 
 ::: {.content-visible when-format="html"}
@@ -527,7 +529,8 @@ for nper in (256, 2048):
         f"N = {nper:4d}: -3 dB width {w:6.1f} Hz   (1.44 Fs/N = {1.44 * fs / nper:6.1f} "
         f"Hz)"
     )
-    assert abs(w / (1.44 * fs / nper) - 1) < 0.03
+    assert abs(w / (1.44 * fs / nper) - 1) < 0.03, (
+        "the resonance is not at the expected frequency")
 ```
 
 To tell the two strings of a chord apart, say C3 and E3, which are 34 Hz apart,
@@ -577,7 +580,8 @@ a parabola and a very good approximation otherwise.
 frame = note[2000:2000 + 4096]
 f_coarse = autocorr_f0(frame)
 print(f"autocorrelation: {f_coarse:.3f} Hz, {cents(f_coarse, 220.0):+.2f} cents")
-assert abs(cents(f_coarse, 220.0)) < 5
+assert abs(cents(f_coarse, 220.0)) < 5, (
+    "the coarse pitch estimate is too far from 220 Hz")
 ```
 
 ### Fine estimate: a spectral peak {#fine-estimate-the-periodogram}
@@ -655,7 +659,7 @@ def tune(x, n_harmonics=8):
 
 f_fine = tune(frame)
 print(f"after refinement: {f_fine:.4f} Hz, {cents(f_fine, 220.0):+.3f} cents")
-assert abs(cents(f_fine, 220.0)) < 1.0
+assert abs(cents(f_fine, 220.0)) < 1.0, "the fine pitch estimate is too far from 220 Hz"
 
 # Monte Carlo: a pure tone in white noise, rectangular window, against the Cramér-Rao
 # bound.
@@ -730,9 +734,10 @@ heard = read_notes(dry)
 print(f"{'onset':>7} {'f [Hz]':>9} {'note':>5} {'cents':>7}   played")
 for (t_on, f, m, c), (m_true, beat) in zip(heard, SCORE):
     print(f"{t_on:6.2f}s {f:9.3f} {note_name(m):>5} {c:+7.3f}   {note_name(m_true)}")
-assert len(heard) == len(SCORE)
-assert [h[2] for h in heard] == [m for m, _ in SCORE]
-assert max(abs(h[3]) for h in heard) < 1.0
+assert len(heard) == len(SCORE), "some notes were not detected"
+assert [h[2] for h in heard] == [m for m, _ in SCORE], (
+    "the detected notes differ from the score")
+assert max(abs(h[3]) for h in heard) < 1.0, "a note is more than 1 cent out of tune"
 ```
 
 The tuner recovers all nine notes, with errors below a cent. We will use it as a
@@ -747,7 +752,8 @@ for detune in (-30, -10, 0, 7, 25):                   # cents
     print(
         f"detuned by {detune:+3d} ct -> the tuner reads {cents(f_read, 220.0):+7.3f} ct"
     )
-    assert abs(cents(f_read, 220.0) - detune) < 0.5
+    assert abs(cents(f_read, 220.0) - detune) < 0.5, (
+        "the detuning was not measured correctly")
 ```
 
 ## Stage 4: the pedals {#sec-pedalboard-pedals}
@@ -808,8 +814,9 @@ for gain, Q, ls in ((9, 2, "-"), (-9, 2, "-"), (9, 6, "--")):
     w_, h_ = signal.freqz(b_eq, a_eq, worN=4096, fs=fs)
     ax.plot(w_ / 1e3, 20 * np.log10(np.abs(h_)), ls, label=f"{gain:+d} dB, Q = {Q}")
     centre = np.abs(signal.freqz(b_eq, a_eq, worN=[2000.0], fs=fs)[1][0])
-    assert abs(20 * np.log10(centre) - gain) < 1e-9
-    assert np.all(np.abs(np.roots(a_eq)) < 1)
+    assert abs(20 * np.log10(centre) - gain) < 1e-9, (
+        "the gain at the centre frequency is wrong")
+    assert np.all(np.abs(np.roots(a_eq)) < 1), "the equaliser is unstable"
 ax.set(xlabel="frequency [kHz]", ylabel="gain [dB]", xlim=(0, 12))
 ax.legend(fontsize=8)
 plt.tight_layout()
@@ -836,10 +843,10 @@ err = np.max(
     / np.abs(X[strong])
 )
 print(f"max |Y| - |H||X| over the strong bins: {err:.2e}")
-assert err < 1e-6
+assert err < 1e-6, "the error is too large"
 f_eq = tune(eq_out[2000:2000 + 4096])
 print(f"pitch after the equaliser: {cents(f_eq, 220.0):+.3f} ct")
-assert abs(cents(f_eq, 220.0)) < 1.0
+assert abs(cents(f_eq, 220.0)) < 1.0, "the equaliser detuned the note"
 ```
 
 ### Distortion with reduced aliasing {#a-distortion-without-aliases}
@@ -906,12 +913,13 @@ print(
     f"aliases: {db_plain:.1f} dB without oversampling, {db_over:.1f} dB with x4 "
     f"({db_plain - db_over:.1f} dB better)"
 )
-assert db_plain - db_over > 15
+assert db_plain - db_over > 15, "oversampling did not reduce aliasing enough"
 
 # even harmonics inside the band
 P_even = np.abs(np.fft.rfft(y_plain))[2 * m_bin:Ng // 2:2 * m_bin]
 # @prp-odd-harmonics
-assert np.all(P_even < 1e-9 * np.abs(np.fft.rfft(y_plain)).max())
+assert np.all(P_even < 1e-9 * np.abs(np.fft.rfft(y_plain)).max()), (
+    "even harmonics appeared")
 
 fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.0), sharey=True)
 for ax, y, title in zip(axes, (y_plain, y_over), ("direct", "4x oversampled")):
@@ -951,9 +959,10 @@ print(
     f"peak without oversampling {np.max(np.abs(dist_plain)):.3f}, with oversampling "
     f"{np.max(np.abs(dist_over)):.3f}"
 )
-assert np.max(np.abs(dist_plain)) <= 1.0                 # tanh never leaves [-1, 1] ...
+# tanh never leaves [-1, 1] ...
+assert np.max(np.abs(dist_plain)) <= 1.0, "the distortion output exceeds 1"
 # ... but the decimation filter rings at the corners
-assert 1.0 < np.max(np.abs(dist_over)) < 2.0
+assert 1.0 < np.max(np.abs(dist_over)) < 2.0, "the oversampled peak is out of range"
 ```
 
 Notice the last line. The curve $\tanh$ never leaves $[-1, 1]$, but after the
@@ -1047,7 +1056,8 @@ for t60_design in (0.6, 1.2, 2.0):
     h = reverb_ir(t60_design, int(4 * fs))
     t60_meas, _ = measured_t60(h)
     print(f"designed T60 {t60_design:.1f} s -> measured {t60_meas:.3f} s")
-    assert abs(t60_meas / t60_design - 1) < 0.10
+    assert abs(t60_meas / t60_design - 1) < 0.10, (
+        "the reverberation time is off by more than 10 %")
 
 h = reverb_ir(1.2, int(3 * fs))
 _, edc_db = measured_t60(h)
@@ -1077,7 +1087,7 @@ def reverb(x, t60=1.2, mix=0.25):
     return (1 - mix) * x + mix * wet * np.max(np.abs(x)) / np.max(np.abs(wet))
 
 wet_melody = reverb(dry, t60=1.2, mix=0.4)
-assert wet_melody.shape == dry.shape
+assert wet_melody.shape == dry.shape, "the output length changed"
 ```
 
 ::: {.content-visible when-format="html"}
@@ -1177,10 +1187,12 @@ for m, up, down in cases:
         f"{f0_in:8.2f} {up}/{down:<4} {ratio:12.5f} {cents(ratio, up / down):11.2f} "
         f"{p_w:18.3f} {p_o:10.3f}"
     )
-    assert abs(cents(ratio, up / down)) < 5            # the tuner measures the interval
+    # the tuner measures the interval
+    assert abs(cents(ratio, up / down)) < 5, "the pitch shift ratio is wrong"
 print(f"mean periodicity: WSOLA {np.mean(p_wsola):.3f}, plain OLA {np.mean(p_ola):.3f}")
 # alignment keeps the waveform coherent
-assert np.mean(p_wsola) > np.mean(p_ola) + 0.03
+assert np.mean(p_wsola) > np.mean(p_ola) + 0.03, (
+    "WSOLA is not clearly better than overlap-add")
 ```
 
 The tuner measures the interval the pedal promises, within a few cents. The
@@ -1229,7 +1241,8 @@ processed_h = pedalboard(dry, harmony=0.7)
 print(
     f"input peak {np.max(np.abs(dry)):.2f}, output peak {np.max(np.abs(processed)):.2f}"
 )
-assert np.all(np.isfinite(processed)) and np.all(np.isfinite(processed_h))
+assert np.all(np.isfinite(processed)) and np.all(np.isfinite(processed_h)), (
+    "the processed signal is not finite")
 ```
 
 Does the pedalboard detune the melody? That is the closing test of the first
@@ -1248,11 +1261,14 @@ print(f"{'note':>5} {'dry [ct]':>9} {'eq + dist [ct]':>15} {'with reverb [ct]':>
 for (_, _, m1, c1), (_, _, m2, c2), (_, _, m3, c3) in zip(heard_dry, heard_nrv, heard_out):
     print(f"{note_name(m3):>5} {c1:+9.3f} {c2:+15.3f} {c3:+17.3f}")
 for heard in (heard_nrv, heard_out):
-    assert [h[2] for h in heard] == [m for m, _ in SCORE]      # the same notes
+    assert [h[2] for h in heard] == [m for m, _ in SCORE], (
+        "the detected notes differ from the score")      # the same notes
 # equaliser and distortion do not detune
-assert max(abs(h[3]) for h in heard_nrv) < 2.0
+assert max(abs(h[3]) for h in heard_nrv) < 2.0, (
+    "a note is more than 2 cents out of tune")
 # the reverb perturbs the reading a little
-assert max(abs(h[3]) for h in heard_out) < 4.0
+assert max(abs(h[3]) for h in heard_out) < 4.0, (
+    "a note is more than 4 cents out of tune")
 ```
 
 All the notes come out of the pedalboard with the pitch they were played: the
@@ -1327,7 +1343,7 @@ for b_ in bit_range:
     snr.append(10 * np.log10(np.sum(out ** 2) / np.sum(e ** 2)))
 slope, intercept = np.polyfit(bit_range, snr, 1)
 print(f"SNR slope: {slope:.2f} dB per bit  (theory 6.02)")
-assert abs(slope - 6.02) < 0.5
+assert abs(slope - 6.02) < 0.5, "the SNR does not grow by 6 dB per bit"
 
 fig, ax = plt.subplots(figsize=(7, 3))
 ax.plot(bit_range, snr, "o", label="measured")
@@ -1367,7 +1383,8 @@ for level in (0, step_dither / 4):
     ) / step_dither
     values, count = np.unique(error, return_counts=True)
     ax.stem(values, count / len(error), label=f"input = {level / step_dither:g} steps")
-    assert np.allclose(error + level / step_dither, np.round(error + level / step_dither))
+    assert np.allclose(error + level / step_dither, np.round(error + level / step_dither)), (
+        "the total error is not a whole number of steps")
 ax.set(xlabel="error (quantization steps)", ylabel="relative frequency")
 ax.legend()
 plt.show()
@@ -1384,10 +1401,11 @@ dith_q = quantise(quiet, bits_q, dither="tpdf", rng=np.random.default_rng(1))
 
 print(f"peak of the signal: {np.max(np.abs(quiet)) / delta_q:.2f} steps; "
       f"samples different from zero without dither: {np.count_nonzero(plain_q)}")
-assert np.max(np.abs(quiet)) < delta_q / 2 and np.count_nonzero(plain_q) == 0
+assert np.max(np.abs(quiet)) < delta_q / 2 and np.count_nonzero(plain_q) == 0, (
+    "without dither a quiet tone should vanish")
 noise_ratio = np.mean((dith_q - quiet) ** 2) / (delta_q ** 2 / 12)
 print(f"error power with dither: {noise_ratio:.2f} x (Delta^2/12)   (theory: 3)")
-assert 2.7 < noise_ratio < 3.3
+assert 2.7 < noise_ratio < 3.3, "the dither noise penalty is not about 3"
 
 seg = slice(0, int(0.3 * fs))
 f_e4 = midi_to_hz(64)
@@ -1415,7 +1433,7 @@ print(
     f"correlation of the dithered output with the music: {rho:.3f} (theory "
     f"{rho_theory:.3f}); without dither: silence"
 )
-assert abs(rho - rho_theory) < 0.02
+assert abs(rho - rho_theory) < 0.02, "the correlation differs from theory"
 ```
 
 Without dither the converter produces silence. With dither the correlation
@@ -1447,8 +1465,9 @@ def band_power_db(y, rate, lo, hi):
 
 image_db = band_power_db(final_48k, 2 * fs, 14e3, 24e3)
 print(f"power between 14 and 24 kHz at 48 kHz: {image_db:.1f} dB (relative to the total)")
-assert image_db < -50
-assert len(final_48k) == 2 * len(final_24k)
+assert image_db < -50, "the image is not attenuated enough"
+assert len(final_48k) == 2 * len(final_24k), (
+    "the output does not have twice the samples")
 droop_db = 20 * np.log10(np.sinc(10e3 / 48e3))           # np.sinc(x) = sin(pi x) / (pi x)
 print(f"hold droop of the converter at 10 kHz: {droop_db:.2f} dB")
 
@@ -1478,6 +1497,38 @@ Clips(
 )
 ```
 :::
+
+## Worked example
+
+::: {#exm-worked-tuning}
+## Tuning a high string
+
+At $F_s = 44.1$ kHz a plucked-string loop of delay line $D$ plus the two-point
+average sounds at $F_s/(D + \tfrac12)$. How far off is the note A6, 1760 Hz,
+and what fixes it?
+
+**Solution.** The loop should delay $44100/1760 = 25.057$ samples. The best
+integer $D$ is 25, giving $44100/25.5 = 1729.4$ Hz, which is $-30$ cents (a
+cent is a hundredth of a semitone, $1200\log_2$ of the frequency ratio). The
+error is large because the period has few samples. Take instead $D = 24$ and
+add an all-pass filter that delays the remaining
+$\delta = 25.057 - 24.5 = 0.557$ samples. For
+$A(z) = (c + z^{-1})/(1 + cz^{-1})$ the delay at low frequency is
+$(1 - c)/(1 + c)$, so $c = (1 - \delta)/(1 + \delta) = 0.285$.
+:::
+
+```{python}
+fs_ex, f0_ex = 44_100, 1760
+delta_ex = fs_ex / f0_ex - 24.5
+c_ex = (1 - delta_ex) / (1 + delta_ex)
+w0_ex = 2 * np.pi * f0_ex / fs_ex
+_, A_ex = signal.freqz([c_ex, 1], [1, c_ex], worN=[w0_ex])
+total_ex = 24.5 - np.angle(A_ex[0]) / w0_ex
+plain_ex = 1200 * np.log2((fs_ex / 25.5) / f0_ex)
+tuned_ex = 1200 * np.log2((fs_ex / total_ex) / f0_ex)
+print(f"c = {c_ex:.3f}: {plain_ex:.1f} cents without, {tuned_ex:.2f} with the all-pass")
+assert plain_ex < -25 and abs(tuned_ex) < 1, "the tuning errors are not as expected"
+```
 
 ## Summary {#sec-pedalboard-summary}
 

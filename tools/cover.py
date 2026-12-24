@@ -278,6 +278,7 @@ PARTS = [
     ("Frequency", "Complex sinusoids, the DFT and the FFT"),
     ("Filters and Noise", "Convolution, filter design, spectral estimation"),
     ("From Analog to Digital and Back", "Sampling, interpolation, A/D, multirate"),
+    ("Two Dimensions", "Images, the 2-D DFT and JPEG"),
     ("Putting It All Together", "Modem, pedalboard and software radio"),
 ]
 
@@ -293,13 +294,13 @@ def back():
 
     y = 590
     ax.plot([64, 736], [y, y], color=C["line"], lw=1)
-    text(ax, 64, y + 44, "F I V E   P A R T S ,   T H R E E   P R O J E C T S", 12,
+    text(ax, 64, y + 44, "S I X   P A R T S ,   T H R E E   P R O J E C T S", 12,
          C["muted"], weight="bold")
     for k, (title, sub) in enumerate(PARTS):
-        yk = y + 92 + 60 * k
+        yk = y + 90 + 52 * k
         text(ax, 64, yk, f"0{k + 1}", 17, C["copper"], weight="bold")
         text(ax, 118, yk, title, 21, C["paper"], weight="bold")
-        text(ax, 118, yk + 26, sub, 15, C["muted"])
+        text(ax, 118, yk + 23, sub, 15, C["muted"])
 
     band = 1000
     ax.add_patch(plt.Rectangle((0, band), W, H - band, color=C["night"]))

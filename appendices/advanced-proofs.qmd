@@ -200,7 +200,8 @@ print("     K   ||x - S_K||^2       1/K")
 for K in [10, 100, 1000, 10000]:
     tail = np.sum(x[K:] ** 2)                     # S_K keeps x[1], ..., x[K]
     print(f"{K:6d}   {tail:.8f}   {1 / K:.8f}")
-    assert abs(tail * K - 1) < 0.1                # the tail energy decays like 1/K
+    # the tail energy decays like 1/K
+    assert abs(tail * K - 1) < 0.1, "the tail of the sum does not decay like 1/K"
 
 # <x, delta[n - 2k]>: the even positions only
 even = x[1::2]
@@ -208,7 +209,8 @@ print(
     f"Bessel, family {{delta[n - 2k]}} (not complete): {np.sum(even**2):.6f} < "
     f"{np.sum(x**2):.6f}"
 )
-assert np.sum(even**2) < 0.5 * np.sum(x**2)
+assert np.sum(even**2) < 0.5 * np.sum(x**2), (
+    "the even part keeps too much of the energy")
 ```
 
 ## Fourier series converge in energy {#sec-ap-trig}
@@ -322,7 +324,7 @@ for K in [15, 31, 63]:
     parseval = np.mean(square ** 2) - np.sum(np.abs(c) ** 2)
     print(f"{K:5d}   {direct:.6f}        {parseval:.6f}      {4 / (np.pi ** 2 * K):.6f}")
     # the energy of the error is the energy of the tail
-    assert np.isclose(direct, parseval)
+    assert np.isclose(direct, parseval), "the two sides of Parseval's identity differ"
 ```
 
 ```{python}
@@ -341,7 +343,8 @@ print(
     f"largest value of the partial sum: {s_K.max():.4f};  of the Fejér mean: "
     f"{s_F.max():.4f}"
 )
-assert s_K.max() > 1.05 and s_F.max() <= 1 + 1e-9
+assert s_K.max() > 1.05 and s_F.max() <= 1 + 1e-9, (
+    "Gibbs overshoot: partial sums and Fejer means disagree")
 
 # continuous: Fejér converges uniformly
 triangle = np.abs(theta)
@@ -349,7 +352,7 @@ errors = [np.max(np.abs(fejer_mean(triangle, order) - triangle)) for order in [4
 print(
     "uniform error of the Fejér means of |theta|, orders 4, 16, 64:", np.round(errors, 4)
 )
-assert errors[0] > errors[1] > errors[2]
+assert errors[0] > errors[1] > errors[2], "the errors do not decrease"
 ```
 
 ## Fourier coefficients determine the signal {#sec-ap-uniqueness}
@@ -400,7 +403,8 @@ print("  k    c_k(F)               c_k(f) / (j k)")
 for kk in [1, 2, 3, 5]:
     i = kk + 9
     print(f"{kk:3d}   {c_F[i]:.6f}   {c_f[i] / (1j * kk):.6f}")
-assert np.allclose(c_F[nonzero], c_f[nonzero] / (1j * k[nonzero]), atol=1e-3)
+assert np.allclose(c_F[nonzero], c_f[nonzero] / (1j * k[nonzero]), atol=1e-3), (
+    "the coefficients of the antiderivative are wrong")
 ```
 
 ## The DTFT of a finite-energy signal {#sec-ap-dtft-l2}
@@ -459,7 +463,8 @@ for w in [0.5, 1.0, 3.0]:
         f"w = {w}: partial sum with 10^6 terms {partial:.5f}   closed form "
         f"{X_closed(w):.5f}"
     )
-    assert abs(partial - X_closed(w)) < 1e-4
+    assert abs(partial - X_closed(w)) < 1e-4, (
+        "the partial sum differs from the closed form")
 
 half = integrate.quad(lambda w: abs(X_closed(w)) ** 2, 0, np.pi, limit=200)[0]
 energy = 2 * half / (2 * np.pi)                            # |X| is symmetric about pi
@@ -467,7 +472,7 @@ print(
     f"(1/2 pi) * integral of |X|^2 = {energy:.8f}   sum of |x|^2 = pi^2/6 = "
     f"{np.pi ** 2 / 6:.8f}"
 )
-assert abs(energy - np.pi ** 2 / 6) < 1e-6
+assert abs(energy - np.pi ** 2 / 6) < 1e-6, "the energy differs from pi^2/6"
 ```
 
 ```{python}
@@ -505,7 +510,8 @@ for N_terms in [10, 100, 1000]:
         f"N = {N_terms:4d}: energy of X - X_N {err:.6f}   energy of the tail of x "
         f"{tail:.6f}"
     )
-    assert abs(err - tail) < 5e-3 * tail + 1e-6
+    assert abs(err - tail) < 5e-3 * tail + 1e-6, (
+        "the error energy differs from the energy of the tail")
 ```
 
 ## Fourier inversion in continuous time {#sec-ap-inversion}
@@ -622,11 +628,13 @@ for f in [0.0, 0.5, 1.0]:
         f"f = {f}: transform of exp(-pi t^2) = {num.real:.10f}   exp(-pi f^2) = "
         f"{np.exp(-np.pi * f ** 2):.10f}"
     )
-    assert abs(num - np.exp(-np.pi * f ** 2)) < 1e-9
+    assert abs(num - np.exp(-np.pi * f ** 2)) < 1e-9, (
+        "the Gaussian is not its own Fourier transform")
 
 X_exp = lambda f: 2 / (1 + (2 * np.pi * f) ** 2)           # transform of exp(-|t|)
 for f in [0.0, 0.3, 1.0]:
-    assert abs(numeric_transform(np.exp(-np.abs(t)), f) - X_exp(f)) < 1e-4
+    assert abs(numeric_transform(np.exp(-np.abs(t)), f) - X_exp(f)) < 1e-4, (
+        "the numerical transform differs from the formula")
 
 print("inversion of X(f) = 2 / (1 + (2 pi f)^2):")
 for tt in [0.0, 0.5, 2.0]:
@@ -635,7 +643,7 @@ for tt in [0.0, 0.5, 2.0]:
     else:
         rec = 2 * integrate.quad(X_exp, 0, np.inf, weight="cos", wvar=2 * np.pi * tt)[0]
     print(f"  t = {tt}: {rec:.8f}   exp(-|t|) = {np.exp(-abs(tt)):.8f}")
-    assert abs(rec - np.exp(-abs(tt))) < 1e-6
+    assert abs(rec - np.exp(-abs(tt))) < 1e-6, "inversion does not recover the signal"
 
 def smoothed_inversion(tt, eps):
     """Integral of sinc(f) exp(-pi eps^2 f^2) exp(j 2 pi f tt) over f: the rectangle
@@ -653,7 +661,8 @@ print("   eps     t = 0.25      t = 0.5 (jump)     t = 1")
 for eps in [0.1, 0.03, 0.01]:
     values = [smoothed_inversion(tt, eps) for tt in [0.25, 0.5, 1.0]]
     print(f"  {eps:5.2f}   {values[0]:9.6f}     {values[1]:9.6f}       {values[2]:9.6f}")
-assert abs(values[0] - 1) < 1e-3 and abs(values[1] - 0.5) < 1e-3 and abs(values[2]) < 1e-3
+assert abs(values[0] - 1) < 1e-3 and abs(values[1] - 0.5) < 1e-3 and abs(values[2]) < 1e-3, (
+    "the limit values are not 1, 1/2 and 0")
 ```
 
 ## Plancherel's theorem {#sec-ap-plancherel}
@@ -732,11 +741,13 @@ for A in [5, 20, 80]:
     err = np.sum(np.abs(X_A(f, A) - rect) ** 2) * df
     errs.append(err)
     print(f"{A:6d}   {err:.6f}        {A * err:.4f}      {X_A(f, A).max():.4f}")
-assert all(a > b for a, b in zip(errs, errs[1:])) and errs[-1] < errs[0] / 10
+assert all(a > b for a, b in zip(errs, errs[1:])) and errs[-1] < errs[0] / 10, (
+    "the errors do not decrease fast enough")
 # the energy error decays like 1 / (pi^2 A)
-assert abs(80 * errs[-1] - 1 / np.pi ** 2) < 0.01
+assert abs(80 * errs[-1] - 1 / np.pi ** 2) < 0.01, (
+    "the error does not decay as predicted")
 # Gibbs: the pointwise overshoot never goes away
-assert X_A(f, 80).max() > 1.08
+assert X_A(f, 80).max() > 1.08, "the overshoot did not appear"
 
 energy_exp = integrate.quad(
     lambda f: 4 / (1 + (2 * np.pi * f) ** 2) ** 2, -np.inf, np.inf
@@ -745,7 +756,7 @@ print(
     f"Parseval for exp(-|t|): energy of the pulse 1, energy of the transform "
     f"{energy_exp:.8f}"
 )
-assert abs(energy_exp - 1) < 1e-8
+assert abs(energy_exp - 1) < 1e-8, "the energies differ: Plancherel fails"
 ```
 
 ## A finite-duration signal is never bandlimited {#sec-ap-time-limited}
@@ -810,9 +821,9 @@ print("samples   smallest singular value")
 for p, v in zip(range(4, 13), values):
     print(f"{p:7d}   {v:.3e}")
 # never zero: no exact bandlimitation
-assert all(v > 1e-12 for v in values)
+assert all(v > 1e-12 for v in values), "a value that should be positive vanished"
 # but a good approximation is possible
-assert values[-1] < 1e-3 * values[0]
+assert values[-1] < 1e-3 * values[0], "the values do not decay"
 ```
 
 ## The Gibbs phenomenon {#sec-ap-gibbs}
@@ -893,10 +904,11 @@ for m in [3, 10, 100]:
         f"{m:5d}   {peak:.6f}             {at_t1:.6f}    {peak_formula(m):.6f}    "
         f"{limit:.6f}"
     )
-    assert abs(peak - at_t1) < 1e-6 and abs(at_t1 - peak_formula(m)) < 1e-9
+    assert abs(peak - at_t1) < 1e-6 and abs(at_t1 - peak_formula(m)) < 1e-9, (
+        "the peak differs from its formula")
 for m in [1000, 100000]:
     print(f"{m:5d}   (formula only)                       {peak_formula(m):.6f}")
-assert abs(peak_formula(100000) - limit) < 1e-4
+assert abs(peak_formula(100000) - limit) < 1e-4, "the peak does not approach its limit"
 ```
 
 ## The time–frequency uncertainty principle {#sec-ap-uncertainty}
@@ -988,10 +1000,11 @@ print(
 for name, x in pulses.items():
     dt_sp, df_sp = spreads(x)
     print(f"{name:25s}  {dt_sp:.4f}  {df_sp:.4f}   {dt_sp * df_sp:.5f}")
-    assert dt_sp * df_sp >= bound - 1e-4
+    assert dt_sp * df_sp >= bound - 1e-4, "the uncertainty bound is violated"
     if name.startswith("Gaussian"):
         # equality, as the theorem says
-        assert abs(dt_sp * df_sp - bound) < 1e-4
+        assert abs(dt_sp * df_sp - bound) < 1e-4, (
+            "the Gaussian does not attain the bound")
 ```
 
 ## The alternation theorem {#sec-ap-alternation}
@@ -1131,7 +1144,7 @@ print(
     f"L = {L}: the optimal error has maximum {delta(a_star):.6f} and {len(points)} "
     f"alternations (theorem: at least {L + 2})"
 )
-assert len(points) >= L + 2
+assert len(points) >= L + 2, "too few alternation points"
 
 rng = np.random.default_rng(1010)
 smallest_increase = min(
@@ -1141,7 +1154,7 @@ print(
     f"smallest change of the maximum error over 300 random perturbations: "
     f"{smallest_increase:+.2e} (never negative)"
 )
-assert smallest_increase > 0
+assert smallest_increase > 0, "the error did not increase for every perturbation"
 
 h_kaiser = signal.firwin(numtaps, 0.275, window=("kaiser", 6.0), fs=2)
 a_kaiser = np.concatenate([[h_kaiser[L]], 2 * h_kaiser[L + 1:]])
@@ -1149,7 +1162,8 @@ print(
     f"maximum error: Parks-McClellan {delta(a_star):.5f}, Kaiser window "
     f"{delta(a_kaiser):.5f}"
 )
-assert delta(a_star) < delta(a_kaiser)
+assert delta(a_star) < delta(a_kaiser), (
+    "the optimal filter is not better than the Kaiser one")
 ```
 
 ```{python}
@@ -1270,10 +1284,13 @@ for N in lengths:
         f"{v_const[-1]:.3f}"
     )
     # about 5 standard errors of the simulation
-    assert abs(mc / v_exact(N) - 1) < 0.25
+    assert abs(mc / v_exact(N) - 1) < 0.25, (
+        "the Monte Carlo variance differs from the exact one")
 # v_N ~ sigma_w^2 / ((1 - rho)^2 N)
-assert abs(1000 * v_exact(1000) / (sigma_w ** 2 / (1 - rho) ** 2) - 1) < 0.02
-assert all(abs(v - 1) < 0.25 for v in v_const)
+assert abs(1000 * v_exact(1000) / (sigma_w ** 2 / (1 - rho) ** 2) - 1) < 0.02, (
+    "the variance does not decay like 1/N")
+assert all(abs(v - 1) < 0.25 for v in v_const), (
+    "the variance of the constant process changed")
 ```
 
 ```{python}

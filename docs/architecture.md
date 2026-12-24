@@ -395,3 +395,13 @@ so no text, figure or code is taken from it.
 - **Old project addresses.** The renumbering changed three published URLs; each
   project keeps its old name in `aliases` so that Quarto writes a redirect. Add
   an alias whenever a published chapter file is renamed.
+- **Worked examples.** Every chapter ends its body with a "Worked example"
+  section (`#exm-worked-*`): a small problem solved by hand and then checked in
+  code. Its variables end in `_ex` so that they never feed later cells.
+- **Testing the browser edition.** Python errors raised in a live cell only show
+  their message, so **every `assert` carries a text message**: a bare one would
+  fail silently for the reader. A browser test must check that each cell ran to
+  its last line, not look for tracebacks.
+- **Analog facts in chapter 9** are proved from the differential equation with
+  complex exponentials and an integrating factor, without the Laplace
+  transform; only the direction the chapter uses (stable poles) is proved.

@@ -161,7 +161,8 @@ for window in ["boxcar", "hann", "hamming", "blackman"]:
         print(f"{window:9s} {N:4d}   {att:8.1f} dB   {tw:8.2f}")
 
 for window, expected in [("boxcar", -21), ("hann", -44), ("hamming", -53), ("blackman", -75)]:
-    assert all(abs(table[window, N] - expected) < 1.5 for N in [51, 101, 201])
+    assert all(abs(table[window, N] - expected) < 1.5 for N in [51, 101, 201]), (
+        "the attenuation is far from the table value")
 ```
 
 The table shows the two laws of window design. The **attenuation depends only
@@ -262,11 +263,12 @@ for top, bottom, (name, h4) in zip(axes[0], axes[1], examples.items()):
     bottom.set_xlabel(r"$\omega/\pi$")
     if forced[name]:
         _, zeros = signal.freqz(h4, worN=forced[name])
-        assert np.allclose(zeros, 0)
+        assert np.allclose(zeros, 0), "the forced zeros are missing"
         bottom.plot(np.array(forced[name]) / np.pi, np.abs(zeros), "o", color="C3")
     c = 1 if name in ("I", "II") else 1j
     amplitude = H4 * np.exp(1j * w * (len(h4) - 1) / 2) / c
-    assert np.allclose(amplitude.imag, 0)                # A(omega) is real
+    # A(omega) is real
+    assert np.allclose(amplitude.imag, 0), "the amplitude response is not real"
 plt.tight_layout()
 plt.show()
 ```
@@ -396,10 +398,51 @@ print("gain at DC, at the drift and at the tone:", np.abs(H_check).round(3))
 The classic way to design a demanding IIR filter is to start from an analog
 one, for which good formulas have been known since the age of electronic
 circuits, and to translate it into a digital one. An analog filter is described
-by a rational function $G(s)$ of a complex variable $s$; its frequency response
-at $\Omega$ rad/s is $G(j\Omega)$, and a causal analog filter is stable exactly
-when all its poles have negative real part. We use these two facts without
-proof; see Chapter 7 of @oppenheim2010.
+by a rational function $G(s) = B(s)/A(s)$ of a complex variable $s$, where the
+polynomials $A$ and $B$ have no common factor and $\deg B \le \deg A$. It stands
+for the differential equation that relates input and output,
+$$
+A\!\left(\tfrac{d}{dt}\right)y = B\!\left(\tfrac{d}{dt}\right)x,
+$$
+where a power $s^m$ means the $m$-th derivative. For the RC circuit of
+@sec-lti, $RC\,y' + y = x$ and $G(s) = 1/(1 + sRC)$. The roots of $A$ are the
+**poles**. Two facts carry the digital theory over to this setting.
+
+::: {#prp-analog-filter}
+## Frequency response and stability of an analog filter
+
+1. If $A(j\Omega) \ne 0$, the input $x(t) = e^{j\Omega t}$ has exactly one output
+   of the form $c\,e^{j\Omega t}$, and $c = G(j\Omega)$.
+2. If every pole has negative real part, the equation defines a causal filter
+   that turns bounded inputs into bounded outputs.
+:::
+
+::: {.proof}
+*Part 1.* Each derivative multiplies $e^{j\Omega t}$ by $j\Omega$. Substituting
+$y = c\,e^{j\Omega t}$ gives $c\,A(j\Omega)e^{j\Omega t} =
+B(j\Omega)e^{j\Omega t}$, so $c = B(j\Omega)/A(j\Omega)$.
+
+*Part 2.* Take first a single pole, $y' - py = x$ with $\operatorname{Re}p < 0$.
+Multiplying by $e^{-pt}$ gives $(e^{-pt}y)' = e^{-pt}x$. Integrating from
+$-\infty$, where $e^{-pt}y$ vanishes for a bounded $y$,
+$$
+y(t) = \int_0^{\infty}e^{p\tau}\,x(t - \tau)\,d\tau .
+$$
+This output uses only the past of $x$, and
+$|y(t)| \le \sup|x|\int_0^{\infty}e^{\operatorname{Re}p\,\tau}d\tau =
+\sup|x|/|\operatorname{Re}p|$. For the general case, factor
+$A(s) = a\prod_{k=1}^{N}(s - p_k)$ and write $G$ as a constant times a product of
+factors $1/(s - p_k)$ and $(s - q_k)/(s - p_k)$. The first is the filter just
+studied. The second equals $1 + (p_k - q_k)/(s - p_k)$: the input plus a
+multiple of the output of that filter. A cascade of filters that keep signals
+bounded keeps them bounded.
+:::
+
+The converse also holds, a pole with $\operatorname{Re}s \ge 0$ makes the filter
+unstable, but we do not need it. So, as for digital filters, $G(j\Omega)$ is the
+**frequency response** at $\Omega$ rad/s, and we call $G$ **stable** when all
+its poles have negative real part. For more on analog filters see Chapter 7 and
+the appendix on continuous-time filters of @oppenheim2010.
 
 ::: {#def-butterworth}
 ## Butterworth low-pass prototype
@@ -496,9 +539,11 @@ fig, ax = plt.subplots()
 for order in [2, 4, 8]:
     _, H_bw = signal.freqz_zpk(*butterworth_digital(order, omega_cut), worN=w)
     formula = 1 / (1 + (np.tan(w / 2) / np.tan(omega_cut / 2)) ** (2 * order))
-    assert np.allclose(np.abs(H_bw) ** 2, formula)
+    assert np.allclose(np.abs(H_bw) ** 2, formula), (
+        "the magnitude differs from the Butterworth formula")
     b_ref, a_ref = signal.butter(order, omega_cut / np.pi)
-    assert np.allclose(np.abs(signal.freqz(b_ref, a_ref, worN=w)[1]), np.abs(H_bw))
+    assert np.allclose(np.abs(signal.freqz(b_ref, a_ref, worN=w)[1]), np.abs(H_bw)), (
+        "our design differs from SciPy's")
     ax.plot(w / np.pi, np.abs(H_bw), label=f"N = {order}")
 
 _, H_raw = signal.freqz_zpk(*butterworth_digital(4, omega_cut, prewarp=False), worN=w)
@@ -538,8 +583,9 @@ for name, order_fn, design_fn in designs:
     low, high = np.min(abs(h_pass)), np.max(abs(h_pass))
     stop = np.max(abs(h_stop))
     print(f"{name:13s} {order:6d}   {low:12.6f}   {high:12.6f}   {stop:12.6f}")
-    assert low >= 1 - delta - 1e-10 and high <= gain + 1e-10
-    assert stop <= delta + 1e-10
+    assert low >= 1 - delta - 1e-10 and high <= gain + 1e-10, (
+        "the passband specification is not met")
+    assert stop <= delta + 1e-10, "the stopband specification is not met"
 print(f"FIR (remez) order: {N_remez - 1}")
 ```
 
@@ -582,7 +628,7 @@ for name, sos_d in designs.items():
     plt.plot(step, label=name)
 plt.xlabel("n"); plt.legend(fontsize=8)
 plt.show()
-assert over[0] < over[1] < over[2]
+assert over[0] < over[1] < over[2], "the overshoots are not in the expected order"
 ```
 
 ## Structures and numerical precision
@@ -614,9 +660,11 @@ for bits in [16, 20, 24, 32]:
 
 a_24 = np.round(a / 2.0 ** -24) * 2.0 ** -24
 sos_16 = np.round(sos / 2.0 ** -16) * 2.0 ** -16
-assert np.abs(np.roots(a_24)).max() > 1                            # direct form: unstable
+# direct form: unstable
+assert np.abs(np.roots(a_24)).max() > 1, "the rounded direct form should be unstable"
 # SOS: stable even with 16 bits
-assert all(np.abs(np.roots(s[3:])).max() < 1 for s in sos_16)
+assert all(np.abs(np.roots(s[3:])).max() < 1 for s in sos_16), (
+    "a rounded second-order section became unstable")
 ```
 
 With 24 fractional bits, more than most fixed-point processors offer, the
@@ -687,7 +735,8 @@ for label, response in (
     pass_error = np.max(abs(abs(response[len(stop_grid):]) - 1))
     print(f"{label}: minimum rejection {-20 * np.log10(stop_peak):.1f} dB, "
           f"worst passband deviation {100 * pass_error:.2f}%")
-    assert stop_peak <= 0.01 and pass_error <= 0.02
+    assert stop_peak <= 0.01 and pass_error <= 0.02, (
+        "the filter does not meet the specification")
 ```
 
 ### FIR with overlap-add
@@ -756,7 +805,8 @@ for size in (128, 511, 2048):
             f"{1000 * per_block:.3f} ms mean compute per {1000 * size / rate_block:.2f} "
             f"ms block"
         )
-        assert np.allclose(result, expected, atol=1e-11)
+        assert np.allclose(result, expected, atol=1e-11), (
+            "block processing differs from the reference")
 ```
 
 These timings include the filter call overhead and depend on the machine.
@@ -782,7 +832,7 @@ for label, process, model in (("FIR", fir_blocks, fir), ("IIR", sos_blocks, iir)
     residual = process(recording, model, trial_size) - process(guitar, model, trial_size)
     rejection = 20 * np.log10(np.linalg.norm(residual[skip]) / np.linalg.norm(hum[skip]))
     print(f"{label}: interference residual {rejection:.1f} dB relative to input tone")
-    assert rejection < -40
+    assert rejection < -40, "the interference is not rejected enough"
 display_samples = np.arange(8 * trial_size)
 fig, ax = plt.subplots()
 ax.plot(display_samples, (reset_output - reference_iir)[display_samples], label="reset")
@@ -799,6 +849,33 @@ plt.show()
 The rejection check uses a paired control. To judge waveform fidelity,
 compare against the original clean guitar too, compensating the FIR delay
 and keeping the IIR's frequency-dependent phase in mind.
+
+## Worked example
+
+::: {#exm-worked-butterworth-order}
+## The order of a Butterworth filter
+
+Find the lowest order of a digital Butterworth low-pass filter that loses at
+most 1 dB up to $0.2\pi$ and attenuates at least 30 dB from $0.4\pi$.
+
+**Solution.** First prewarp: with $T = 2$, $\Omega = \tan(\omega/2)$ gives
+$\Omega_p = 0.3249$ and $\Omega_s = 0.7265$. From @prp-butterworth, an
+attenuation of $A$ dB at $\Omega$ means $(\Omega/\Omega_c)^{2N} = 10^{A/10} - 1$.
+Dividing the conditions at the two edges removes $\Omega_c$:
+$$
+N \ge \frac{\log\big((10^{3} - 1)/(10^{0.1} - 1)\big)}
+{2\log(\Omega_s/\Omega_p)} = \frac{3.586}{0.699} = 5.13,
+$$
+so $N = 6$.
+:::
+
+```{python}
+ratio_ex = np.tan(0.2 * np.pi) / np.tan(0.1 * np.pi)
+bound_ex = np.log10((10**3 - 1) / (10**0.1 - 1)) / (2 * np.log10(ratio_ex))
+order_ex, _ = signal.buttord(0.2, 0.4, 1, 30)
+assert order_ex == int(np.ceil(bound_ex)) == 6, "the Butterworth order is wrong"
+print(f"N >= {bound_ex:.2f}, so N = {order_ex}")
+```
 
 ## Summary
 

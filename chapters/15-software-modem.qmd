@@ -113,10 +113,11 @@ def qpsk_demap(z):
     return np.column_stack([z.real > 0, z.imag > 0]).astype(np.uint8).ravel()
 
 test = rng.integers(0, 2, 4000).astype(np.uint8)
-assert np.array_equal(qam16_demap(qam16_map(test)), test)
+assert np.array_equal(qam16_demap(qam16_map(test)), test), (
+    "demapping does not recover the bits")
 assert np.isclose(
     np.mean(np.abs(qam16_map(rng.integers(0, 2, 400_000))) ** 2), 1, atol=0.01
-)
+), "the mean symbol power is not 1"
 ```
 
 ### Pulse shaping without intersymbol interference
@@ -188,7 +189,7 @@ centre = len(p) // 2
 isi = np.abs(np.r_[p[centre - K::-K], p[centre + K::K]]).max()
 print(f"p at 0: {p[centre]:.4f}; largest |p| at other symbol instants: {isi:.1e}")
 # small residue from truncation
-assert np.isclose(p[centre], 1) and isi < 3e-3
+assert np.isclose(p[centre], 1) and isi < 3e-3, "there is intersymbol interference"
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7, 2.8))
 tg = (np.arange(len(g)) - len(g) // 2) / K
@@ -302,13 +303,15 @@ print(
     f"residual ISI and line distortion: "
     f"{np.sqrt(np.mean(np.abs(clean - tx_symbols) ** 2)):.3f} rms"
 )
-assert np.sqrt(np.mean(np.abs(clean - tx_symbols) ** 2)) < 0.05
+assert np.sqrt(np.mean(np.abs(clean - tx_symbols) ** 2)) < 0.05, (
+    "the symbols are too far from the constellation")
 print(
     f"noise variance per component: real {noise.real.var():.4f}, imag "
     f"{noise.imag.var():.4f} "
     f"(sigma^2 = {sigma2})"
 )
-assert np.allclose([noise.real.var(), noise.imag.var()], sigma2, rtol=0.08)
+assert np.allclose([noise.real.var(), noise.imag.var()], sigma2, rtol=0.08), (
+    "the noise variance is wrong")
 ```
 
 ### Eye diagram and decisions
@@ -508,7 +511,7 @@ errors = np.sum(decoded_bits != payload)
 print(f"frame found at sample {start}")
 print(f"decoded message: {text!r}")
 print(f"bit errors: {errors} out of {len(payload)}")
-assert text == message and errors == 0
+assert text == message and errors == 0, "the message was not received correctly"
 ```
 
 For independent checks, change both the channel conditions and the payload.
@@ -528,7 +531,7 @@ for delay, offset, phase in ((11.2, -3.0, -0.8), (26.6, 0.5, 2.1), (54.1, 2.5, -
                                    f_offset=offset, phase=phase)
     bad = np.count_nonzero(qam16_demap(symbols_rx[len(preamble):]) != trial_bits)
     print(f"{delay:14.1f}   {offset:11.1f}   {first:6d}   {bad:6d} / {len(trial_bits)}")
-    assert abs(first - (total_delay + delay)) <= 1
+    assert abs(first - (total_delay + delay)) <= 1, "the frame start was not found"
 ```
 
 ```{python}
@@ -722,6 +725,34 @@ digital domain as early as possible and come back to the analog world only at
 the very end. When an occasional wrong decision is not acceptable,
 error-correcting codes add redundancy so that the receiver can detect and fix
 it; this is the domain of information theory [@shannon1948]. The frame measurements earlier in this project quantify errors for a link with a single receiver.
+
+## Worked example
+
+::: {#exm-worked-budget}
+## How fast can a telephone line go?
+
+A link has the band from 300 to 3400 Hz and a signal-to-noise ratio of 30 dB.
+We use QAM with roll-off $\beta = 0.35$. What bit rate do 16 symbols allow?
+
+**Solution.** A pulse with roll-off $\beta$ and symbol rate $R_s$ occupies a
+band of $(1 + \beta)R_s$ around the carrier. It must fit in 3100 Hz, so
+$R_s \le 3100/1.35 = 2296$ symbols per second. Sixteen symbols carry 4 bits
+each: at most $9.2$ kbit/s. For comparison, Shannon's capacity
+[@shannon1948], $B\log_2(1 + \text{SNR})$, is about $30.9$ kbit/s. The
+difference is what larger constellations and error-correcting codes try to
+recover.
+:::
+
+```{python}
+band_ex, beta_ex = 3400 - 300, 0.35
+rs_ex = band_ex / (1 + beta_ex)
+rate_ex = rs_ex * np.log2(16)
+capacity_ex = band_ex * np.log2(1 + 10**(30 / 10))
+assert 9100 < rate_ex < 9200 and 30_800 < capacity_ex < 31_000, (
+    "the bit rate or the capacity is wrong")
+print(f"symbol rate {rs_ex:.0f} Bd, {rate_ex / 1000:.1f} kbit/s, "
+      f"capacity {capacity_ex / 1000:.1f} kbit/s")
+```
 
 ## Summary
 

@@ -67,7 +67,8 @@ $\ln N$), while $\sum_{n\ge1}1/n^2 = \pi^2/6$. See @prp-summability.
 
 ```{python}
 w, N = 0.3 + 0.4j, 50
-assert np.isclose(np.sum(w ** np.arange(N)), (1 - w ** N) / (1 - w))
+assert np.isclose(np.sum(w ** np.arange(N)), (1 - w ** N) / (1 - w)), (
+    "the geometric sum formula fails")
 ```
 
 ## Trigonometry
@@ -160,8 +161,10 @@ $\mathcal{Q}(z) = \frac12\operatorname{erfc}(z/\sqrt2)$.
 
 ```{python}
 z = np.linspace(0, 6, 61)
-assert np.allclose(stats.norm.sf(z), 0.5 * special.erfc(z / np.sqrt(2)))
-assert np.all(stats.norm.sf(z) <= 0.5 * np.exp(-z ** 2 / 2) + 1e-15)
+assert np.allclose(stats.norm.sf(z), 0.5 * special.erfc(z / np.sqrt(2))), (
+    "the Gaussian tail differs from the erfc formula")
+assert np.all(stats.norm.sf(z) <= 0.5 * np.exp(-z ** 2 / 2) + 1e-15), (
+    "the tail bound is violated")
 print("Q(1), Q(2), Q(3), Q(5):", stats.norm.sf([1, 2, 3, 5]))
 ```
 

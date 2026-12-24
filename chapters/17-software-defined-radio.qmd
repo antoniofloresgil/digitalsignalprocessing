@@ -120,7 +120,8 @@ f_sp, P_sp = signal.welch(
     detrend=False,
     return_onesided=False,
 )
-assert np.allclose(P_ours, P_sp[np.argsort(f_sp)], rtol=1e-6)
+assert np.allclose(P_ours, P_sp[np.argsort(f_sp)], rtol=1e-6), (
+    "our Welch estimate differs from SciPy's")
 ```
 
 ## Why a radio is moving into the computer {#sec-sdr-trend}
@@ -173,7 +174,7 @@ print(
     f"{100 * spread:.1f} % of it"
 )
 # parts of 5 % give copies that differ by 15 % or more
-assert spread > 0.15
+assert spread > 0.15, "the copies should differ more"
 
 # (2) Noise accumulation: copy a signal through N analog stages, each adding noise 60 dB
 # below it.
@@ -191,8 +192,8 @@ print(
     f"after 10 digital copies: identical = "
     f"{np.array_equal(digital, x.astype(np.float32))}"
 )
-assert np.array_equal(digital, x.astype(np.float32))
-assert 49 < snr < 51                                        # 60 dB - 10 log10(10) = 50 dB
+assert np.array_equal(digital, x.astype(np.float32)), "the digital copy is not exact"
+assert 49 < snr < 51, "the SNR is not about 50 dB"  # 60 dB - 10 log10(10) = 50 dB
 ```
 
 The costs are the converters and the power they need: a converter has a limited
@@ -305,7 +306,7 @@ print(
     f"million real samples per second"
 )
 print(f"ratio: {direct_rate / (2 * iq_rate):.0f} times fewer")
-assert direct_rate / (2 * iq_rate) > 100
+assert direct_rate / (2 * iq_rate) > 100, "direct sampling should need far more samples"
 ```
 
 It is a hundred times fewer samples. The price is that what the converter
@@ -371,7 +372,8 @@ for name, f in (("a voice, 1 "
                 ("a mobile phone, 2 GHz", 2e9)):
     lam = c_light / f
     print(f"{name:26s} wavelength {lam:12.2f} m, quarter-wave antenna {lam / 4:10.3f} m")
-assert abs(c_light / 100e6 / 4 - 0.75) < 0.01               # a 75 cm whip for the FM band
+# a 75 cm whip for the FM band
+assert abs(c_light / 100e6 / 4 - 0.75) < 0.01, "the quarter wavelength is wrong"
 ```
 
 An antenna for a 1 kHz signal would be 75 kilometres long. At 100 MHz it is a
@@ -451,7 +453,7 @@ k_c = fc_demo * len(am) // fs_demo
 lines = X[[k_c - fm_demo, k_c, k_c + fm_demo]]
 print("AM lines (carrier - fm, carrier, carrier + fm):", np.round(lines, 4))
 # mu = 0.8: sidelines of mu/2
-assert np.allclose(lines, [0.4, 1.0, 0.4], atol=1e-6)
+assert np.allclose(lines, [0.4, 1.0, 0.4], atol=1e-6), "the AM spectral lines are wrong"
 assert (
     np.max(
         X[
@@ -460,7 +462,7 @@ assert (
         ]
     )
     < 1e-9
-)
+), "there are lines outside the three expected ones"
 ```
 
 The AM spectrum has three lines: the carrier, and two *sidelines* at
@@ -538,9 +540,11 @@ for ax, beta in zip(axes, (0.5, 2.0, 5.0)):
     n = np.arange(-12, 13)
     measured = np.abs(Z[(n * f_m_t * N_t // fs_t) % N_t])
     # @prp-fm-tone
-    assert np.allclose(measured, np.abs(special.jv(n, beta)), atol=1e-12)
+    assert np.allclose(measured, np.abs(special.jv(n, beta)), atol=1e-12), (
+        "the FM lines differ from the Bessel values")
     # sum of J_n^2 is 1
-    assert abs(np.sum(np.abs(Z) ** 2) - 1) < 1e-12
+    assert abs(np.sum(np.abs(Z) ** 2) - 1) < 1e-12, (
+        "the lines do not add up to unit power")
     inside = np.abs(n) <= beta + 1
     carson_power = np.sum(special.jv(n[inside], beta) ** 2)
     print(
@@ -548,7 +552,7 @@ for ax, beta in zip(axes, (0.5, 2.0, 5.0)):
         f"{100 * carson_power:.2f} "
         f"% of the power"
     )
-    assert carson_power > 0.98
+    assert carson_power > 0.98, "Carson's band holds too little power"
     ax.axvspan(-beta - 1.5, beta + 1.5, color="C1", alpha=0.15)
     ax.plot(n, measured, "o", ms=4)
     ax.plot(n, np.abs(special.jv(n, beta)), "x", ms=6, color="C3")
@@ -630,7 +634,7 @@ z_rec = I + 1j * Q
 inner = slice(300, len(t_r) - 300)
 err = np.linalg.norm((z_rec - z_true)[inner]) / np.linalg.norm(z_true[inner])
 print(f"relative error of the recovered complex envelope: {err:.1e}")
-assert err < 5e-3
+assert err < 5e-3, "the reconstruction error is too large"
 print(
     f"samples per second: the radio signal needs {fs_r}, the envelope needs only about "
     f"{2 * 60_000} (I and Q at ~{60_000} Hz bandwidth)"
@@ -683,12 +687,14 @@ def discriminator(z, rate):
 ```{python}
 freq = discriminator(z_true, fs_r)
 # exact, @prp-discriminator
-assert np.allclose(freq, 20_000 * msg[1:], atol=1e-8)
+assert np.allclose(freq, 20_000 * msg[1:], atol=1e-8), (
+    "the discriminator does not recover the message")
 # an irregular amplitude, always > 0
 fading = 1.0 + 0.8 * np.sin(2 * np.pi * 37 * t_r) * rng.uniform(0.5, 1.0, len(t_r))
 freq_fading = discriminator(fading * z_true, fs_r)
 # the amplitude does not matter
-assert np.allclose(freq_fading, freq, atol=1e-8)
+assert np.allclose(freq_fading, freq, atol=1e-8), (
+    "fading changed the discriminator output")
 # from the mixer's output
 freq_rf = discriminator(z_rec, fs_r)
 print(
@@ -698,7 +704,8 @@ print(
     f"a "
     f"deviation of 20000 Hz"
 )
-assert np.max(np.abs(freq_rf - 20_000 * msg[1:])[300:-300]) < 200
+assert np.max(np.abs(freq_rf - 20_000 * msg[1:])[300:-300]) < 200, (
+    "the error from the RF signal is too large")
 ```
 
 ## The signal of an FM broadcast station {#sec-sdr-broadcast}
@@ -779,7 +786,8 @@ def de_emphasis(y, rate, tau=50e-6):
 ```{python}
 x_test = rng.normal(size=5_000)
 # exact inverses
-assert np.allclose(de_emphasis(pre_emphasis(x_test, 48_000), 48_000), x_test, atol=1e-12)
+assert np.allclose(de_emphasis(pre_emphasis(x_test, 48_000), 48_000), x_test, atol=1e-12), (
+    "de-emphasis does not undo pre-emphasis")
 w_, h_ = signal.freqz(
     [1, -np.exp(-1 / (50e-6 * 48_000))],
     [1 - np.exp(-1 / (50e-6 * 48_000))],
@@ -793,7 +801,7 @@ print(
 assert (
     abs(20 * np.log10(abs(h_[1])) - 20 * np.log10(abs(1 + 2j * np.pi * 15_000 * 50e-6)))
     < 2
-)
+), "the emphasis gain at 15 kHz is wrong"
 ```
 
 ### What a station plays: the program material
@@ -882,8 +890,10 @@ for name, (L, R) in PROGRAMS.items():
         f"station {name}: {'stereo' if not np.allclose(L, R) else 'mono  '}  peak "
         f"{max(np.max(np.abs(L)), np.max(np.abs(R))):.2f}"
     )
-assert not np.allclose(*PROGRAMS["A"]) and not np.allclose(*PROGRAMS["C"])
-assert np.allclose(*PROGRAMS["B"]) and np.allclose(*PROGRAMS["D"])
+assert not np.allclose(*PROGRAMS["A"]) and not np.allclose(*PROGRAMS["C"]), (
+    "stations A and C should be stereo")
+assert np.allclose(*PROGRAMS["B"]) and np.allclose(*PROGRAMS["D"]), (
+    "stations B and D should be mono")
 ```
 
 ::: {.content-visible when-format="html"}
@@ -928,7 +938,7 @@ MPX = {name: composite(*PROGRAMS[name], stereo=name in "AC") for name in "ABCD"}
 for name, m in MPX.items():
     print(f"station {name}: composite peak {np.max(np.abs(m)):.3f}")
     # @prp-composite (the interpolation filter may overshoot)
-    assert np.max(np.abs(m)) <= 1.0 + 0.05
+    assert np.max(np.abs(m)) <= 1.0 + 0.05, "the composite signal exceeds its bound"
 ```
 
 @fig-mpx shows the composite signal of a stereo station and a mono one. The
@@ -957,7 +967,8 @@ diff_a, diff_b = band(fa, Pa, 23e3, 53e3), band(fb, Pb, 23e3, 53e3)
 print(f"pilot power, stereo / mono station: {10 * np.log10(pilot_a / pilot_b):.0f} dB;  "
       f"difference band: {10 * np.log10(diff_a / diff_b):.0f} dB")
 # the mono station has neither
-assert pilot_a / pilot_b > 1e3 and diff_a / diff_b > 10
+assert pilot_a / pilot_b > 1e3 and diff_a / diff_b > 10, (
+    "the pilot or difference signal is not as expected")
 ```
 
 ## Stage 1: the antenna {#sec-sdr-antenna}
@@ -991,13 +1002,14 @@ STATIONS = {"A": -300e3, "B": -100e3, "C": +100e3, "D": +300e3}
 # received amplitude: D is a faint, far station
 AMPLITUDE = {"A": 1.0, "B": 0.5, "C": 0.8, "D": 0.12}
 signals = {name: station_signal(MPX[name], STATIONS[name]) for name in "ABCD"}
-assert all(len(s) == len(signals["A"]) for s in signals.values())
+assert all(len(s) == len(signals["A"]) for s in signals.values()), (
+    "the stations have different lengths")
 # modulus should be 1 (constant envelope)
 ripple = {name: np.std(np.abs(s)[2000:-2000]) for name, s in signals.items()}
 print("standard deviation of the modulus (ripple of the interpolation filter):",
       {name: round(float(r), 4) for name, r in ripple.items()})
 # constant, up to a small ripple
-assert all(r < 0.01 for r in ripple.values())
+assert all(r < 0.01 for r in ripple.values()), "the envelope ripple is too large"
 print(
     f"{len(signals['A'])} complex samples per station ({len(signals['A']) / fs_rf:.2f} s "
     f"at {fs_rf / 1e3:.0f} kS/s)"
@@ -1066,8 +1078,9 @@ print(
     f"capture: {len(raw)} bytes = {len(iq)} complex samples; samples at full scale: "
     f"{100 * clipped:.4f} %"
 )
-assert raw.dtype == np.uint8 and len(iq) == len(signals["A"])
-assert clipped < 1e-3
+assert raw.dtype == np.uint8 and len(iq) == len(signals["A"]), (
+    "the capture has the wrong type or length")
+assert clipped < 1e-3, "the converter clips too much"
 ```
 
 ### Looking at the result
@@ -1118,9 +1131,9 @@ for name in "ABCD":
     expected = 20 * np.log10(AMPLITUDE[name] / AMPLITUDE["A"])
     print(f"{name:>8} {above:19.1f} dB {ratio:17.1f} dB {expected:14.1f} dB")
     # all four stand out of the noise
-    assert above > 10
+    assert above > 10, "the signal is too close to the noise floor"
     # the power is the amplitude squared
-    assert abs(ratio - expected) < 1.0
+    assert abs(ratio - expected) < 1.0, "the power ratio is not the expected one"
 ```
 
 The power measured in each channel follows the amplitudes that we chose for the
@@ -1190,11 +1203,12 @@ for (c, cnr), name in zip(found, "ABCD"):
         f"{c - true_carriers[name]:5.0f} Hz {cnr:12.1f} dB"
     )
 # the four stations, and no other channel
-assert len(found) == 4
-assert all(abs(c - true_carriers[name]) < 300 for (c, _), name in zip(found, "ABCD"))
+assert len(found) == 4, "four stations were not found"
+assert all(abs(c - true_carriers[name]) < 300 for (c, _), name in zip(found, "ABCD")), (
+    "a carrier estimate is too far off")
 tuner_error = np.mean([c - STATIONS[name] for (c, _), name in zip(found, "ABCD")])
 print(f"the receiver has measured the tuner's error: {tuner_error:.0f} Hz")
-assert abs(tuner_error - 2.5e3) < 200
+assert abs(tuner_error - 2.5e3) < 200, "the tuner error estimate is wrong"
 ```
 
 The receiver finds the four stations, rejects the empty channels, and measures the
@@ -1241,7 +1255,7 @@ for name, c in zip("ABCD", carriers):
         f"station {name}: after tuning, the centroid of its channel is at {cen:7.1f} Hz"
     )
     # the station is now at zero frequency
-    assert abs(cen) < 600
+    assert abs(cen) < 600, "the frequency offset is too large"
 ```
 
 ## Stage 4: selecting the channel {#sec-sdr-channel}
@@ -1301,10 +1315,12 @@ print(
     f"{-20 * np.log10(np.abs(H_h[stop]).max()):.1f} dB; "
     f"passband ripple: {np.abs(20 * np.log10(np.abs(H_h[w_h <= 90e3]))).max():.3f} dB"
 )
-assert -20 * np.log10(np.abs(H_h[stop]).max()) >= 59.5
-assert np.abs(20 * np.log10(np.abs(H_h[w_h <= 90e3]))).max() < 0.05
+assert -20 * np.log10(np.abs(H_h[stop]).max()) >= 59.5, (
+    "the stopband attenuation is below 59.5 dB")
+assert np.abs(20 * np.log10(np.abs(H_h[w_h <= 90e3]))).max() < 0.05, (
+    "the passband ripple is too large")
 # the delay is a whole number of output samples
-assert (len(h_ch) - 1) // 2 % 4 == 0
+assert (len(h_ch) - 1) // 2 % 4 == 0, "the filter delay is not a multiple of 4"
 
 tuned_A = tune(iq, carriers[0], fs_rf)
 f_a, P_a = psd_db(tuned_A, fs_rf)
@@ -1369,9 +1385,9 @@ for name in "AC":
     )
     print(f"{name:>8} {r_f:14.1f} dB {r_n:15.1f} dB")
     # the neighbours are suppressed ...
-    assert r_f > 55
+    assert r_f > 55, "the SNR with the filter is too low"
     # ... and, without the filter, they are as strong as the station
-    assert r_n < 10
+    assert r_n < 10, "the SNR without the filter should be low"
 ```
 
 With the filter, the neighbours *all together* are more than 55 dB below the station.
@@ -1404,7 +1420,7 @@ print(
     f"offset "
     f"to start with: 2500 Hz)"
 )
-assert abs(residual) < 100
+assert abs(residual) < 100, "the residual frequency is too large"
 
 def align_lag(est, ref, max_lag=2000):
     """Delay of est with respect to ref, in samples, from the peak of their
@@ -1435,7 +1451,8 @@ print(
     f"(delay {lag_c} samples, gain {gain_c:.3f})"
 )
 # the gain is 1: the deviation was recovered correctly
-assert snr_c > 20 and abs(gain_c - 1) < 0.01
+assert snr_c > 20 and abs(gain_c - 1) < 0.01, (
+    "the SNR or the gain of the audio is wrong")
 ```
 
 @fig-composite-rx shows the spectrum of the demodulated composite signal of a stereo station
@@ -1485,7 +1502,7 @@ mono_truth = np.mean(np.column_stack(PROGRAMS["A"]), axis=1)
 mono_snr, _, _ = fit_snr_db(mono_preview, mono_truth, skip=7200)
 print(f"mono output: {len(mono_preview):,} samples at {fs_audio:,} Hz")
 print(f"mono SNR against the transmitted sum: {mono_snr:.1f} dB")
-assert mono_snr > 20
+assert mono_snr > 20, "the mono SNR is too low"
 ```
 
 ::: {.content-visible when-format="html"}
@@ -1522,7 +1539,8 @@ for name, c in zip("ABCD", carriers):
         f"station {name}: pilot {levels[name]:5.1f} dB above its surroundings -> "
         f"{'stereo' if levels[name] > 15 else 'mono'}"
     )
-assert levels["A"] > 15 and levels["C"] > 15 and levels["B"] < 6 and levels["D"] < 6
+assert levels["A"] > 15 and levels["C"] > 15 and levels["B"] < 6 and levels["D"] < 6, (
+    "the pilot levels do not separate stereo from mono")
 ```
 
 A **mono** station (or a stereo one that we decode as mono) needs only the
@@ -1610,7 +1628,8 @@ print(
     f"amplitude {np.sqrt(2 * np.mean(pilot_A ** 2)):.3f})"
 )
 # a tenth of the detector's full range
-assert locked < 0.1 * np.sqrt(2 * np.mean(pilot_A ** 2)) / 2
+assert locked < 0.1 * np.sqrt(2 * np.mean(pilot_A ** 2)) / 2, (
+    "the loop did not lock to the pilot")
 ```
 
 ### Decoding the difference signal
@@ -1686,10 +1705,11 @@ for deg in (0, 15, 30, 60):
     theory = -20 * np.log10(np.tan(eps / 2) ** 2) if deg else np.inf
     print(f"{deg:9d} deg {sep:8.1f} dB {theory:8.1f} dB")
     if deg:
-        assert abs(sep - theory) < 1.0                              # @prp-stereo-phase
+        # @prp-stereo-phase
+        assert abs(sep - theory) < 1.0, "the separation differs from theory"
     else:
         # the loop's own phase error is tiny
-        assert sep > 40
+        assert sep > 40, "the stereo separation is too low"
 ```
 
 The measured separation follows $\tan^2(\varepsilon/2)$ to within a decibel, and with the
@@ -1769,10 +1789,12 @@ for name, st in zip("ABCD", stations_rx):
         f"{name:>8} {st['offset'] / 1e3:8.1f} kHz {st['cnr_db']:5.1f} dB "
         f"{'stereo' if st['stereo'] else 'mono':>7} {snr_L:9.1f} dB {snr_R:9.1f} dB"
     )
-assert [st["stereo"] for st in stations_rx] == [True, False, True, False]
-assert min(scores["A"]) > 20 and min(scores["C"]) > 20 and min(scores["B"]) > 20
+assert [st["stereo"] for st in stations_rx] == [True, False, True, False], (
+    "stereo stations were not told from mono ones")
+assert min(scores["A"]) > 20 and min(scores["C"]) > 20 and min(scores["B"]) > 20, (
+    "a strong station has too low an SNR")
 # the faint station is noisy, but there
-assert min(scores["D"]) > 8
+assert min(scores["D"]) > 8, "station D has too low an SNR"
 ```
 
 The receiver recognises that A and C are stereo and B and D mono. The table
@@ -1892,13 +1914,15 @@ for c, m_, t_ in zip(cnr_grid[::2], measured[::2], theory[::2]):
     print(f"{c:9.0f} {m_:8.1f} dB {t_:6.1f} dB")
 above = cnr_grid >= 14
 # the first-order formula is right above the threshold
-assert np.max(np.abs(measured[above] - theory[above])) < 0.7
+assert np.max(np.abs(measured[above] - theory[above])) < 0.7, (
+    "above threshold the formula does not hold")
 below = cnr_grid <= 6
 # and the audio collapses below it
-assert np.all(theory[below] - measured[below] > 5)
+assert np.all(theory[below] - measured[below] > 5), (
+    "below threshold the SNR should fall short")
 threshold = cnr_grid[np.argmax(measured - theory > -1.0)]
 print(f"threshold (the first point within 1 dB of the formula): CNR = {threshold:.0f} dB")
-assert 6 <= threshold <= 14
+assert 6 <= threshold <= 14, "the threshold is outside 6 to 14 dB"
 
 fig, ax = plt.subplots(figsize=(7, 3.2))
 ax.plot(cnr_grid, theory, "--", color="C3", label="formula")
@@ -1990,7 +2014,7 @@ slope = np.polyfit(np.log10(f_nz[band]), np.log10(P_nz[band]), 1)[0]
 print(
     f"slope of the noise spectrum between 5 and 40 kHz: {slope:.2f} (the formula says 2)"
 )
-assert 1.8 < slope < 2.1
+assert 1.8 < slope < 2.1, "the slope above threshold is not 2"
 
 # the noise in the audio band, 48 kHz
 audio_noise = to_audio_rate(np.convolve(noise_only, LOWPASS_15K, mode="same"))
@@ -2006,7 +2030,8 @@ print(
     f"noise reduction by the de-emphasis: measured {measured_gain:.2f} dB, predicted "
     f"{predicted_gain:.2f} dB"
 )
-assert abs(measured_gain - predicted_gain) < 0.7
+assert abs(measured_gain - predicted_gain) < 0.7, (
+    "the measured gain differs from the prediction")
 ```
 
 The de-emphasis makes the noise about 9 dB lower, and it does not affect the music,
@@ -2039,7 +2064,7 @@ print(
     f"predicted "
     f"{predicted:.1f} dB"
 )
-assert abs(penalty - predicted) < 1.5
+assert abs(penalty - predicted) < 1.5, "the penalty differs from the prediction"
 ```
 
 Stereo is about 16 dB noisier than mono for the same signal strength. For this reason
@@ -2070,7 +2095,8 @@ for passband, stopband in ((90e3, 110e3), (110e3, 130e3), (140e3, 170e3)):
         f"{snr_by_width[passband]:17.1f} dB"
     )
 # a wider channel, a more faithful audio
-assert snr_by_width[140e3] > snr_by_width[90e3] + 8
+assert snr_by_width[140e3] > snr_by_width[90e3] + 8, (
+    "a wider channel did not improve the SNR")
 ```
 
 With a channel of 90 kHz on each side the audio has the quality that we have been
@@ -2125,9 +2151,10 @@ print(f"pilot over its surroundings: {receiver_rf['pilot_db']:.1f} dB; "
       f"stereo detected: {receiver_rf['stereo']}")
 print(f"residual tuning offset: {receiver_rf['residual_hz']:+.0f} Hz")
 print(f"decoded duration: {len(audio_rf) / fs_audio:.3f} s at {fs_audio:,} Hz")
-assert len(samples_rf) == 2 * 1_536_000
-assert abs(len(audio_rf) / fs_audio - 0.75) < 0.002
-assert np.isfinite(audio_rf).all() and np.std(audio_rf) > 0
+assert len(samples_rf) == 2 * 1_536_000, "the capture has the wrong length"
+assert abs(len(audio_rf) / fs_audio - 0.75) < 0.002, "the audio has the wrong duration"
+assert np.isfinite(audio_rf).all() and np.std(audio_rf) > 0, (
+    "the audio is silent or not finite")
 ```
 
 ```{python}
@@ -2140,7 +2167,7 @@ f_mux, p_mux = welch_psd(field_mpx, fs_mpx, nperseg=8192)
 pilot_bins = np.flatnonzero(abs(f_mux - 19_000) < 100)
 pilot_peak = f_mux[pilot_bins[np.argmax(p_mux[pilot_bins])]]
 print(f"pilot peak on the FFT grid: {pilot_peak / 1000:.3f} kHz")
-assert pilot_level_db(field_mpx) > 10
+assert pilot_level_db(field_mpx) > 10, "no pilot was found in the recording"
 fig, axes = plt.subplots(1, 2, figsize=(7.5, 3))
 axes[0].plot(f_field / 1000, db_field, lw=0.7)
 axes[0].axvline(offset_rf / 1000, color="C3", ls="--")
@@ -2175,9 +2202,10 @@ file_like = io.BytesIO()
 # "save the capture to a file" ...
 file_like.write(raw.tobytes())
 reloaded = np.frombuffer(file_like.getvalue(), dtype=np.uint8)  # ... "and read it back"
-assert np.array_equal(reloaded, raw)
+assert np.array_equal(reloaded, raw), "the reloaded capture differs from the original"
 again = fm_receiver(reloaded)
-assert all(np.array_equal(a["audio"], b["audio"]) for a, b in zip(again, stations_rx))
+assert all(np.array_equal(a["audio"], b["audio"]) for a, b in zip(again, stations_rx)), (
+    "a second run gave different audio")
 print(f"a file round trip changes nothing: {len(again)} stations, audio bit-identical")
 ```
 
@@ -2218,14 +2246,15 @@ for name, st in zip("ABCD", rx_dongle):
         f"{'stereo' if st['stereo'] else 'mono':>7} {snr:9.1f} dB"
     )
     # the carriers, from the new centre
-    assert abs(st["offset"] - (STATIONS[name] - STATIONS["C"] + 2.5e3)) < 1500
-    assert snr > 15
+    assert abs(st["offset"] - (STATIONS[name] - STATIONS["C"] + 2.5e3)) < 1500, (
+        "a station is not at the expected offset")
+    assert snr > 15, "the SNR is too low"
 assert len(rx_dongle) == 4 and [st["stereo"] for st in rx_dongle] == [
     True,
     False,
     True,
     False,
-]
+], "the stereo flags of the dongle capture are wrong"
 ```
 
 The same four stations come out, now found on the other grid. A is the one that suffers
@@ -2349,9 +2378,9 @@ for name, index in (("A", 0), ("C", 2)):
     agree = agreement_db(second[:, 0], first[:, 0])
     print(f"{name:>8} {snr_2:22.1f} dB {snr_1:21.1f} dB {agree:11.1f} dB")
     # both are right, against the truth ...
-    assert snr_2 > 25 and snr_1 > 25
+    assert snr_2 > 25 and snr_1 > 25, "the SNR is too low"
     # ... and they agree with each other more closely
-    assert agree > 35
+    assert agree > 35, "the two decoders do not agree"
 ```
 
 On the synthetic capture both receivers are 35 dB or so from the truth, and they
@@ -2369,6 +2398,33 @@ left channel of these recordings), which is what real recordings are most sensit
 the music is clean: for that one has to listen to it. A spectrogram of the received
 audio shows what one expects from speech and music (bands of formants, harmonics, and the bursts around 8 kHz of the
 sibilants) and not noise, but the book cannot show it, since it is produced from a recording that the build does not have.
+
+## Worked example
+
+::: {#exm-worked-channel}
+## The bandwidth of an FM station
+
+An FM station has peak frequency deviation $\Delta f = 75$ kHz. How wide a
+channel does it need for mono audio up to 15 kHz, and for the stereo composite
+up to 53 kHz?
+
+**Solution.** Carson's rule [@carson1922] estimates the band that holds nearly
+all the power as $2(\Delta f + W)$, with $W$ the highest frequency of the
+message: $180$ kHz for mono and $256$ kHz for the composite. The second is a
+worst case, since the components near 53 kHz carry little of the deviation.
+We check it with the hardest single tone, at $W = 53$ kHz and full deviation.
+:::
+
+```{python}
+fs_ex, dev_ex, W_ex = 1_024_000, 75_000, 53_000
+t_ex = np.arange(fs_ex // 10) / fs_ex
+z_ex = np.exp(1j * dev_ex / W_ex * np.sin(2 * np.pi * W_ex * t_ex))
+P_ex = np.abs(np.fft.fft(z_ex))**2
+inside_ex = np.abs(np.fft.fftfreq(z_ex.size, 1 / fs_ex)) <= dev_ex + W_ex
+fraction_ex = P_ex[inside_ex].sum() / P_ex.sum()
+print(f"2(75 + 53) = 256 kHz holds {fraction_ex:.2%} of the power")
+assert fraction_ex > 0.98, "Carson's band holds too little power"
+```
 
 ## Summary {#sec-sdr-summary}
 

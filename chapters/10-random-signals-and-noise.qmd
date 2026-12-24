@@ -148,7 +148,8 @@ plt.show()
 # the statistical error of a time average over N samples is of the order of r[0]/sqrt(N)
 # times a factor that
 # grows with the correlation (about 0.4 % of r[0] here); 3 % of r[0] holds for any seed
-assert np.allclose(r_time, r_exact, rtol=0, atol=0.03 * r_exact[0])
+assert np.allclose(r_time, r_exact, rtol=0, atol=0.03 * r_exact[0]), (
+    "the estimated autocorrelation is too far from theory")
 ```
 
 ## Power spectral density
@@ -331,7 +332,8 @@ for ax, (name, b, a_) in zip(axes, cases):
         f"{name}: median |estimate/theory - 1| = "
         f"{np.median(np.abs(S_est[big] / S_theory[big] - 1)):.3f}"
     )
-    assert np.median(np.abs(S_est[big] / S_theory[big] - 1)) < 0.1
+    assert np.median(np.abs(S_est[big] / S_theory[big] - 1)) < 0.1, (
+        "the estimated PSD is too far from theory")
 plt.tight_layout()
 plt.show()
 ```
@@ -384,7 +386,8 @@ print(
     f"{predicted_noise:.4f}"
 )
 # the filtered noise has about 1.6 % of statistical error
-assert np.isclose(np.mean(w_out[500:-500] ** 2), predicted_noise, rtol=0.08)
+assert np.isclose(np.mean(w_out[500:-500] ** 2), predicted_noise, rtol=0.08), (
+    "the output noise power differs from the prediction")
 
 fig, axes = plt.subplots(2, 1, figsize=(7, 4.5), sharex=True, sharey=True)
 axes[0].plot(n[:1500], r[:1500], lw=0.6)
@@ -579,9 +582,10 @@ for offset in (0, 0.37):
     peak = 2 * np.max(abs(np.fft.rfft(trial * v_cal))) / v_cal.sum()
     _, density_cal = one_sided_density(trial, v_cal, rate_cal)
     power = density_cal.sum() * rate_cal / L_cal
-    assert np.isclose(power, np.sum((trial * v_cal)**2) / np.sum(v_cal**2))
+    assert np.isclose(power, np.sum((trial * v_cal)**2) / np.sum(v_cal**2)), (
+        "the tone power estimate is wrong")
     if offset == 0:
-        assert np.isclose(peak, amplitude_cal)
+        assert np.isclose(peak, amplitude_cal), "the calibrated peak is wrong"
     print(f"{offset:4.2f} bin offset: peak amplitude {peak:.4f}, power {power:.5f}")
 print(f"Hann noise bandwidth: {rate_cal * np.sum(v_cal**2) / v_cal.sum()**2:.2f} Hz")
 ```
@@ -625,13 +629,15 @@ _, scipy_check = signal.welch(
     test[: 2 * length_lab], rate_lab, window=window_lab, detrend=False
 )
 _, our_check = welch_half_overlap(test[:2 * length_lab], window_lab, rate_lab)
-assert np.allclose(scipy_check, our_check, rtol=1e-9, atol=1e-14)
+assert np.allclose(scipy_check, our_check, rtol=1e-9, atol=1e-14), (
+    "our estimate differs from SciPy's")
 segment_powers = [
     np.sum((test[start : start + length_lab] * window_lab) ** 2) / np.sum(window_lab**2)
     for start in range(0, len(test) - length_lab + 1, length_lab // 2)
 ]
 df_lab = frequencies[1] - frequencies[0]
-assert np.isclose(p_test.sum() * df_lab, np.mean(segment_powers))
+assert np.isclose(p_test.sum() * df_lab, np.mean(segment_powers)), (
+    "Parseval fails for the Welch estimate")
 band = (frequencies >= 95) & (frequencies <= 150)
 print(
     f"clipped PCM samples: {np.count_nonzero((pcm_lab == -32768) | (pcm_lab == 32767))}"
@@ -672,7 +678,8 @@ parts = [line_estimate(part, rate_lab) for part in np.array_split(test, 4)]
 print(f"Welch bin: {f_grid:.2f} Hz; refined: {f_line:.2f} Hz, amplitude {a_line:.4f} FS")
 print("separate frames (Hz, FS):", np.round(parts, 4))
 print(f"fitted tone power {a_line**2 / 2:.6f} FS squared")
-assert abs(f_line - 120.7) < 0.2 and abs(a_line - 0.04) < 0.003
+assert abs(f_line - 120.7) < 0.2 and abs(a_line - 0.04) < 0.003, (
+    "the spectral line has the wrong frequency or size")
 ```
 
 The frame-to-frame range is a repeatability check for this take. It includes
@@ -680,6 +687,33 @@ changes in the guitar and grid spacing, so it is not a confidence interval.
 The test-versus-control power difference includes the interference and a
 cross term with the guitar. Compare it with the tone estimate before deciding
 how much rejection to ask for in @sec-block-lab.
+
+## Worked example
+
+::: {#exm-worked-ar-one}
+## Power and spectrum of a recursion driven by noise
+
+White noise $w$ of variance 1 drives $x[n] = 0.8\,x[n - 1] + w[n]$. Find the
+variance of $x$ and its power spectral density at $\omega = 0$ and $\pi$.
+
+**Solution.** The filter has $h[n] = 0.8^nu[n]$, so the variance is
+$\sum h[n]^2 = 1/(1 - 0.64) = 2.78$. By @thm-filtered-process the density is
+$$
+S_x(e^{j\omega}) = \frac{1}{|1 - 0.8e^{-j\omega}|^2},
+$$
+which is $1/0.2^2 = 25$ at $\omega = 0$ and $1/1.8^2 = 0.31$ at $\omega = \pi$.
+The recursion concentrates the flat spectrum of the noise at low frequencies.
+:::
+
+```{python}
+w_ex = np.random.default_rng(101).normal(size=400_000)
+x_ex = signal.lfilter([1], [1, -0.8], w_ex)[1000:]
+_, H_ex = signal.freqz([1], [1, -0.8], worN=[0, np.pi])
+assert np.allclose(np.abs(H_ex)**2, [25, 1 / 1.8**2]), "the gains at 0 and pi are wrong"
+assert abs(x_ex.var() / (1 / 0.36) - 1) < 0.05, (
+    "the simulated variance differs from theory")
+print(f"variance: simulated {x_ex.var():.2f}, theory {1 / 0.36:.2f}")
+```
 
 ## Summary
 

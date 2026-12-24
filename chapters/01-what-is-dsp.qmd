@@ -486,6 +486,34 @@ into a voltage that changes in steps, and an analog **reconstruction** (output)
 **filter** smooths the steps (@sec-quantization). Most of this book lives in the middle block, where everything
 is a list of numbers; Part IV returns to the edges.
 
+## Worked example
+
+::: {#exm-worked-audio}
+## The size of a recording
+
+A stereo recording uses $F_s = 44.1$ kHz and 16 bits per sample. How many bytes
+does one minute take, and what happens to a 30 kHz tone that reaches the
+sampler?
+
+**Solution.** Each second holds $44\,100$ samples per channel, so the bit rate
+is $44\,100 \times 16 \times 2 = 1\,411\,200$ bit/s. One minute is
+$60 \times 1\,411\,200 / 8 = 10\,584\,000$ bytes, about 10.6 MB. The tone is
+above $F_s/2 = 22.05$ kHz. Its samples coincide with those of a tone at
+$|30 - 44.1| = 14.1$ kHz, which is audible. This is why a low-pass filter comes
+before the sampler.
+:::
+
+```{python}
+fs_ex, bits_ex, channels_ex = 44_100, 16, 2
+bytes_ex = 60 * fs_ex * bits_ex * channels_ex // 8
+n_ex = np.arange(200)
+tone_ex = np.cos(2 * np.pi * 30_000 * n_ex / fs_ex)
+alias_ex = np.cos(2 * np.pi * 14_100 * n_ex / fs_ex)
+assert bytes_ex == 10_584_000 and np.allclose(tone_ex, alias_ex), (
+    "the file size or the alias is wrong")
+print(f"{bytes_ex / 1e6:.1f} MB per minute")
+```
+
 ## Summary
 
 - A discrete-time signal is a list of numbers $x[n]$ indexed by an integer;

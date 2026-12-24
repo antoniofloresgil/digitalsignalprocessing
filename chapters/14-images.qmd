@@ -192,7 +192,7 @@ g = gaussian_1d(2)
 full = signal.convolve2d(image, np.outer(g, g))
 columns = np.apply_along_axis(np.convolve, 0, image, g)
 both = np.apply_along_axis(np.convolve, 1, columns, g)
-assert np.allclose(full, both)
+assert np.allclose(full, both), "separable and full convolution differ"
 
 K = g.size
 print(f"{K} x {K} kernel: {K*K} multiplications per pixel, {2*K} if separated")
@@ -248,8 +248,9 @@ instead of $(MN)^2$ for the sum as written.
 ```{python}
 X = np.fft.fft2(image)
 rows_then_columns = np.fft.fft(np.fft.fft(image, axis=1), axis=0)
-assert np.allclose(X, rows_then_columns)
-assert np.allclose(np.fft.ifft2(X).real, image)
+assert np.allclose(X, rows_then_columns), "rows then columns differs from the 2-D FFT"
+assert np.allclose(np.fft.ifft2(X).real, image), (
+    "the inverse DFT does not recover the image")
 M, N = image.shape
 print(f"direct sum: {(M*N)**2:.1e} operations; "
       f"FFT: about {M*N*np.log2(M*N):.1e}")
@@ -283,7 +284,7 @@ plt.show()
 
 P = np.abs(np.fft.fft2(oblique - 128))
 peaks = sorted((int(k), int(l)) for k, l in np.argwhere(P > P.max() / 2))
-assert peaks == [(6, 3), (58, 61)]
+assert peaks == [(6, 3), (58, 61)], "the spectral peaks are not where expected"
 ```
 
 The magnitude says how much of each frequency there is; the phase says *where*
@@ -359,7 +360,8 @@ h[:5, :5] = 1 / 25                            # a kernel to check the theorem
 y = np.fft.ifft2(X * np.fft.fft2(h)).real
 assert np.allclose(y, signal.convolve2d(image, h[:5, :5], mode="same",
                                         boundary="wrap")[
-    np.ix_((np.arange(256) - 2) % 256, (np.arange(256) - 2) % 256)])
+    np.ix_((np.arange(256) - 2) % 256, (np.arange(256) - 2) % 256)]), (
+    "the DFT product is not the circular convolution")
 
 fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.3))
 show(axes[0], np.fft.ifft2(X * ideal).real, "ideal low-pass")
@@ -432,11 +434,11 @@ $N^2$ orthonormal vectors in a space of dimension $N^2$ form a basis.
 #| label: fig-dct-basis-2d
 #| fig-cap: "The 64 basis images of the 8 x 8 DCT. The top left one is constant; frequency grows to the right and downwards. JPEG writes every block as a combination of these."
 C = fft.dct(np.eye(8), axis=0, norm="ortho")      # row k is c_k
-assert np.allclose(C @ C.T, np.eye(8))
+assert np.allclose(C @ C.T, np.eye(8)), "the 2-D DCT matrix is not orthogonal"
 
 block = image[96:104, 40:48] - 128
 coeff = fft.dctn(block, norm="ortho")
-assert np.allclose(coeff, C @ block @ C.T)
+assert np.allclose(coeff, C @ block @ C.T), "dctn differs from C B C^T"
 
 fig, axes = plt.subplots(8, 8, figsize=(4.4, 4.4))
 for k in range(8):
@@ -516,8 +518,10 @@ def decode(levels, quality):
 levels = encode(image, 50)
 error = decode(levels, 50) - image                # before rounding to integers
 coeff_error = dct_blocks - levels * table(50)
-assert np.isclose(np.sum(error**2), np.sum(coeff_error**2))
-assert np.all(np.abs(coeff_error) <= table(50) / 2 + 1e-9)
+assert np.isclose(np.sum(error**2), np.sum(coeff_error**2)), (
+    "pixel error and coefficient error energies differ")
+assert np.all(np.abs(coeff_error) <= table(50) / 2 + 1e-9), (
+    "a quantization error exceeds half a step")
 print(f"nonzero coefficients: {np.mean(levels != 0):.1%}")
 ```
 
@@ -538,7 +542,8 @@ def psnr(a, b):
 
 zigzag = sorted(((k, l) for k in range(8) for l in range(8)),
                 key=lambda p: (p[0] + p[1], p[0] if (p[0] + p[1]) % 2 else p[1]))
-assert zigzag[:6] == [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (0, 2)]
+assert zigzag[:6] == [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (0, 2)], (
+    "the zigzag order is wrong")
 scan = np.array([encode(image, 50)[10, 5][p] for p in zigzag])
 print("one block in zigzag order:", scan.astype(int)[:20], "...")
 
@@ -553,7 +558,8 @@ for quality in [90, 50, 20, 5]:
     results.append((quality, ours, len(stream.getvalue())))
     print(f"{quality:7d} {np.mean(levels != 0):9.1%} {psnr(image, ours):10.1f}"
           f" {psnr(image, theirs):13.1f} {len(stream.getvalue()):14d}")
-    assert abs(psnr(image, ours) - psnr(image, theirs)) < 1
+    assert abs(psnr(image, ours) - psnr(image, theirs)) < 1, (
+        "our PSNR is far from Pillow's")
 ```
 
 Our four lines of transform and rounding give the same quality as the real
@@ -612,6 +618,39 @@ plt.show()
 every block, for $K$ from 1 to 8, and note at which $K$ you stop seeing the
 difference.
 :::
+
+## Worked example
+
+::: {#exm-worked-one-block}
+## Coding one block by hand
+
+An $8 \times 8$ block has the same eight rows, with pixels
+$148 + 50\cos(\pi(2n + 1)/16)$. What does JPEG at quality 50 store?
+
+**Solution.** After subtracting 128 the pixels are
+$20 + 50\cos(\pi(2n + 1)/16)$. With the vectors of @def-dct-basis,
+$c_0[m] = 1/\sqrt8$ and $c_1[n] = \tfrac12\cos(\pi(2n + 1)/16)$, so the block is
+$160\,c_0[m]c_0[n] + 100\sqrt8\,c_0[m]c_1[n]$. Only two of the 64 coefficients
+are nonzero: $C[0,0] = 160$ and $C[0,1] = 282.8$. Their steps are 16 and 11,
+so the stored integers are $10$ and $26$. The decoder recovers 160 and 286. By
+@prp-quantization-error-dct the root mean square error per pixel is
+$(286 - 282.8)/\sqrt{64} = 0.4$ grey levels.
+:::
+
+```{python}
+row_ex = 148 + 50 * np.cos(np.pi * (2 * np.arange(8) + 1) / 16)
+block_ex = np.tile(row_ex, (8, 1))
+C_ex = fft.dctn(block_ex - 128, norm="ortho")
+levels_ex = np.round(C_ex[0, :2] / [16, 11])
+assert np.allclose(C_ex[0, :2], [160, 100 * np.sqrt(8)]), (
+    "the two nonzero coefficients are wrong")
+assert np.sum(np.abs(C_ex) > 1e-9) == 2 and list(levels_ex) == [10, 26], (
+    "the stored integers are wrong")
+back_ex = C_ex.copy()
+back_ex[0, :2] = levels_ex * [16, 11]
+rms_ex = np.sqrt(np.mean((fft.idctn(back_ex, norm="ortho") + 128 - block_ex)**2))
+print(f"stored: {levels_ex}, rms error {rms_ex:.2f}")
+```
 
 ## Summary
 

@@ -135,9 +135,9 @@ k_s, l_s = 6, 3
 period_s = 64 / np.hypot(k_s, l_s)
 step_s = period_s * np.array([k_s, l_s]) / np.hypot(k_s, l_s)
 phase_s = 2 * np.pi * (k_s * step_s[0] + l_s * step_s[1]) / 64
-assert np.isclose(phase_s, 2 * np.pi)
+assert np.isclose(phase_s, 2 * np.pi), "one step along (k, l) is not one period"
 P_s = np.abs(np.fft.fft2(np.cos(2 * np.pi * (k_s * mm_s + l_s * nn_s) / 64)))
-assert np.isclose(P_s[k_s, l_s], 64**2 / 2)
+assert np.isclose(P_s[k_s, l_s], 64**2 / 2), "the peak of the DFT is not where expected"
 print(f"distance between stripes: {period_s:.2f} pixels")
 ```
 
@@ -192,6 +192,6 @@ power_iq = np.mean(i_iq**2)
 fit_iq = np.mean(i_iq * q_iq) / power_iq
 uncorrelated_iq = q_iq - fit_iq * i_iq
 q_fixed = uncorrelated_iq / np.sqrt(np.mean(uncorrelated_iq**2) / power_iq)
-assert np.allclose(q_fixed, z_iq.imag)
+assert np.allclose(q_fixed, z_iq.imag), "the I/Q correction does not recover Q"
 print(f"image: {20 * np.log10(ratio_iq):.1f} dBc")
 ```

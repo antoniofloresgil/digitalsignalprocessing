@@ -407,7 +407,8 @@ stem(axes[1, 1], n, shift(reverse(ramp), 2)(n), r"$\mathcal{S}^2\mathcal{R}x = x
 plt.tight_layout()
 plt.show()
 
-assert np.array_equal(reverse(shift(ramp, 2))(n), shift(reverse(ramp), -2)(n))
+assert np.array_equal(reverse(shift(ramp, 2))(n), shift(reverse(ramp), -2)(n)), (
+    "reversing and shifting do not combine as claimed")
 ```
 
 The `assert` checks @prp-reverse-shift on the plotted window. An `assert` that
@@ -459,12 +460,16 @@ plt.tight_layout()
 plt.show()
 
 # Δ(Ax) = x
-assert np.array_equal(first_difference(total)(n), users(n))
+assert np.array_equal(first_difference(total)(n), users(n)), (
+    "the difference does not undo the accumulation")
 # same with arrays
-assert np.array_equal(np.diff(np.cumsum(daily_users), prepend=0), daily_users)
+assert np.array_equal(np.diff(np.cumsum(daily_users), prepend=0), daily_users), (
+    "diff does not undo cumsum")
 # u = A δ
-assert np.array_equal(accumulate(delta, -20)(n), step(n))
-assert np.array_equal(first_difference(step)(n), delta(n))                        # δ = Δu
+assert np.array_equal(accumulate(delta, -20)(n), step(n)), (
+    "the accumulated impulse is not the step")
+assert np.array_equal(first_difference(step)(n), delta(n)), (
+    "the difference of the step is not the impulse")                        # δ = Δu
 ```
 
 ### Changing the rate: down-sampling and up-sampling
@@ -528,9 +533,11 @@ plt.tight_layout()
 plt.show()
 
 # alias predicted above
-assert np.allclose(downsample(x, 4)(n), np.cos(0.8 * np.pi * n))
+assert np.allclose(downsample(x, 4)(n), np.cos(0.8 * np.pi * n)), (
+    "down-sampling does not give the predicted alias")
 # D_L U_L = identity
-assert np.allclose(downsample(upsample(x, 2), 2)(n), x(n))
+assert np.allclose(downsample(upsample(x, 2), 2)(n), x(n)), (
+    "down-sampling does not undo up-sampling")
 ```
 
 Up-sampled signals are full of zeros, which is rarely what we want. Filling
@@ -632,7 +639,7 @@ the origin of convolution in @sec-lti.
 x = x_example
 n = np.arange(-30, 31)
 rebuilt = sum(x(k) * shift(delta, k)(n) for k in range(-30, 31))
-assert np.allclose(rebuilt, x(n))
+assert np.allclose(rebuilt, x(n)), "the signal was not rebuilt from impulses"
 print("max |x - rebuilt| on the window:", np.abs(rebuilt - x(n)).max())
 ```
 
@@ -791,7 +798,8 @@ ax.set_xlabel("$K$")
 ax.legend()
 plt.show()
 
-assert np.all(np.abs(P_K - 0.5) <= bound + 1e-12)
+assert np.all(np.abs(P_K - 0.5) <= bound + 1e-12), (
+    "the average power is outside its bound")
 ```
 
 ::: {#exm-clock-power}
@@ -896,7 +904,8 @@ plt.tight_layout()
 plt.show()
 
 # Proposition (1): the shifted periodic extension, read on 0..N-1, is np.roll.
-assert np.array_equal(shift(periodic, 2)(np.arange(N)), np.roll(x, 2))
+assert np.array_equal(shift(periodic, 2)(np.arange(N)), np.roll(x, 2)), (
+    "the periodic shift differs from np.roll")
 ```
 
 ### Making a signal periodic
@@ -996,6 +1005,31 @@ descriptions are linked by $\omega = \Omega T_s = 2\pi f/F_s$. A sinusoid of
 $f$ Hz becomes a sinusoid of $2\pi f/F_s$ radians per sample, and
 @prp-digital-frequency-equivalence is @prp-sampled-sinusoid-alias written in
 these units.
+
+## Worked example
+
+::: {#exm-worked-indices}
+## Transforming the index
+
+Let $x[0], \dots, x[4] = 1, 2, 3, 4, 5$ and $x[n] = 0$ elsewhere. Find
+$y[n] = x[3 - 2n]$ and its energy.
+
+**Solution.** A sample of $y$ can be nonzero only if $0 \le 3 - 2n \le 4$, that
+is, $-\tfrac12 \le n \le \tfrac32$. So only $n = 0$ and $n = 1$ remain, with
+$y[0] = x[3] = 4$ and $y[1] = x[1] = 2$. The energy is $4^2 + 2^2 = 20$. The
+samples $x[0], x[2], x[4]$ are lost: the factor 2 down-samples.
+:::
+
+```{python}
+def x_ex(n):
+    values = np.array([1, 2, 3, 4, 5])
+    return np.where((n >= 0) & (n <= 4), values[np.clip(n, 0, 4)], 0)
+
+n_ex = np.arange(-10, 11)
+y_ex = x_ex(3 - 2 * n_ex)
+print(dict(zip(n_ex[y_ex != 0].tolist(), y_ex[y_ex != 0].tolist())))
+assert np.sum(y_ex**2) == 20, "the energy of y is not 20"
+```
 
 ## Summary
 
