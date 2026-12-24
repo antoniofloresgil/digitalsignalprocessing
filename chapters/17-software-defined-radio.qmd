@@ -1,4 +1,6 @@
 ---
+aliases:
+  - 16-software-defined-radio.html
 resources:
   - data/baghdad-fm-100-5.sigmf-data
   - data/baghdad-fm-100-5.sigmf-meta

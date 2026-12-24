@@ -1,4 +1,6 @@
 ---
+aliases:
+  - 15-digital-pedalboard.html
 resources:
   - data/guitar-e4.wav
 pyodide:

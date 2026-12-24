@@ -392,3 +392,6 @@ so no text, figure or code is taken from it.
 - The test image is drawn by code, so the repository carries no picture files.
   Pillow (already a dependency) is used only to check our transform and
   quantization against a complete JPEG encoder; entropy coding is not built.
+- **Old project addresses.** The renumbering changed three published URLs; each
+  project keeps its old name in `aliases` so that Quarto writes a redirect. Add
+  an alias whenever a published chapter file is renamed.
