@@ -36,7 +36,7 @@ $X(f) = \int x(t)e^{-j2\pi ft}dt$, with $f$ in Hz.
 ::: {#def-bandlimited}
 ## Bandlimited signal
 
-A finite-energy signal $x(t)$ is **bandlimited to $B$ Hz** if $X(f) = 0$ for
+A finite-energy signal $x(t)$ is **bandlimited to $B$ Hz**\index{bandlimited signal} if $X(f) = 0$ for
 $|f| > B$. Its **bandwidth** is the smallest such $B$.
 :::
 
@@ -64,7 +64,7 @@ B = 0.9
 ## Interpolation
 
 Sampling with period $T$ produces $x[n] = x(nT)$. Going back requires
-**interpolation**: a continuous-time signal that passes through the samples.
+**interpolation**\index{interpolation}: a continuous-time signal that passes through the samples.
 All the interpolators used in practice have the same form.
 
 ::: {#def-interpolation-kernel}
@@ -81,11 +81,11 @@ At $t = mT$ every term vanishes except $n = m$, so $\hat x(mT) = x[m]$: the
 interpolation passes through the samples, whatever the kernel. Between samples,
 the kernel decides. Three kernels matter:
 
-- **zero-order hold**: $I_0(t) = 1$ for $0 \le t < 1$, else 0. The value is held
+- **zero-order hold**\index{zero-order hold}: $I_0(t) = 1$ for $0 \le t < 1$, else 0. The value is held
   until the next sample: the staircase produced by the simplest D/A converters.
 - **linear**: $I_1(t) = \max(1 - |t|, 0)$. Consecutive samples are joined by
   straight lines, as in every plot that "connects the dots".
-- **sinc**: $I(t) = \operatorname{sinc}(t)$, the kernel of the sampling theorem.
+- **sinc**\index{sinc function}: $I(t) = \operatorname{sinc}(t)$, the kernel of the sampling theorem.
 
 ```{python}
 #| label: fig-interpolators
@@ -128,7 +128,7 @@ absolutely integrable. If $F_s = 1/T > 2B$, then for every real $t$
 $$
 x(t) = \sum_{n=-\infty}^{\infty}x(nT)\,\operatorname{sinc}\!\left(\frac{t - nT}{T}\right),
 $$
-where the symmetric partial sums converge uniformly in $t$ and in energy.
+where the symmetric partial sums converge uniformly in $t$ and in energy.\index{sampling theorem}
 :::
 
 ::: {.proof}
@@ -289,7 +289,7 @@ from the inversion formula.
 ## Ideal differentiator
 
 The DTFT inverse of $H(e^{j\omega}) = j\omega$ on $[-\pi, \pi]$ is
-$h[0] = 0$ and $h[n] = \dfrac{(-1)^n}{n}$ for $n \ne 0$.
+$h[0] = 0$ and $h[n] = \dfrac{(-1)^n}{n}$ for $n \ne 0$.\index{differentiator}
 :::
 
 ::: {.proof}
@@ -420,10 +420,10 @@ with any real signal.
 ::: {#def-analytic-signal}
 ## Hilbert transformer and analytic signal
 
-The **ideal Hilbert transformer** is the filter with frequency response
+The **ideal Hilbert transformer**\index{Hilbert transformer} is the filter with frequency response
 $-j$ for $0 < \omega < \pi$, $+j$ for $-\pi < \omega < 0$, and $0$ at
 $\omega = 0$ and $\pm\pi$. If $\hat x$ is the output for a real input $x$, the
-**analytic signal** of $x$ is $x_{\mathrm a} = x + j\hat x$.
+**analytic signal**\index{analytic signal} of $x$ is $x_{\mathrm a} = x + j\hat x$.
 :::
 
 ::: {#prp-analytic}
@@ -448,8 +448,8 @@ odd $n$ and $0$ for even $n$ (Exercise 7): infinite and two-sided, so in real
 time one uses an antisymmetric FIR approximation. For a recorded block,
 `scipy.signal.hilbert` computes $x_{\mathrm a}$ directly, by zeroing the
 negative-frequency half of the DFT. The modulus $|x_{\mathrm a}[n]|$ is the
-**envelope** of the signal and the derivative of its angle the **instantaneous
-frequency**. @sec-sdr meets both.
+**envelope**\index{envelope} of the signal and the derivative of its angle the **instantaneous
+frequency**\index{frequency!instantaneous}. @sec-sdr meets both.
 
 ```{python}
 #| label: fig-analytic

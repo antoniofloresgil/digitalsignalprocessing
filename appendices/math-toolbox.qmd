@@ -168,6 +168,10 @@ assert np.all(stats.norm.sf(z) <= 0.5 * np.exp(-z ** 2 / 2) + 1e-15), (
 print("Q(1), Q(2), Q(3), Q(5):", stats.norm.sf([1, 2, 3, 5]))
 ```
 
+```{=latex}
+\needspace{18\baselineskip}
+```
+
 ## Decibels
 
 A ratio of powers $P_1/P_2$ is $10\log_{10}(P_1/P_2)$ dB; a ratio of amplitudes

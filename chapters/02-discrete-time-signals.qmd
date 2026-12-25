@@ -47,7 +47,7 @@ def stem(ax, n, values, title=None, **kw):
 
 A **discrete-time signal** is a function $x\colon \mathbb{Z} \to \mathbb{C}$.
 Its value at the integer $n$ is written $x[n]$ and called the $n$-th
-**sample**. A signal is **real** if all its values are real.
+**sample**. A signal is **real** if all its values are real.\index{sample}
 :::
 
 Three remarks on the definition:
@@ -117,14 +117,14 @@ The following signals are the building blocks of the theory.
 ::: {#def-basic-signals}
 ## Impulse, unit step, exponential and sinusoid
 
-- The **impulse** (or unit sample) is $\delta[n] = 1$ if $n = 0$ and
+- The **impulse**\index{unit impulse} (or unit sample) is $\delta[n] = 1$ if $n = 0$ and
   $\delta[n] = 0$ otherwise.
-- The **unit step** is $u[n] = 1$ if $n \geq 0$ and $u[n] = 0$ otherwise.
-- For a constant $a \in \mathbb{C}$, the **one-sided exponential** is
+- The **unit step**\index{unit step} is $u[n] = 1$ if $n \geq 0$ and $u[n] = 0$ otherwise.
+- For a constant $a \in \mathbb{C}$, the **one-sided exponential**\index{exponential signal} is
   $x[n] = a^n u[n]$.
 - For real $A > 0$, $\omega_0$ and $\varphi$, the **real sinusoid** is
   $x[n] = A\cos(\omega_0 n + \varphi)$. The parameters are its
-  **amplitude**, **digital frequency** (in radians per sample) and
+  **amplitude**, **digital frequency**\index{frequency!digital} (in radians per sample) and
   **phase**.
 :::
 
@@ -217,7 +217,7 @@ plt.show()
 
 A signal $x$ is **periodic with period $N$**, for an integer $N \geq 1$, if
 $x[n + N] = x[n]$ for every $n$. The smallest such $N$ is the **fundamental
-period**.
+period**\index{periodic signal}.
 :::
 
 A continuous-time sinusoid $\cos(\Omega t)$, $\Omega \neq 0$, is always
@@ -333,7 +333,7 @@ For signals $x, w$, a constant $\alpha \in \mathbb{C}$ and an integer $k$:
 | accumulation | $(\mathcal{A} x)[n] = \sum_{m=-\infty}^{n} x[m]$, when the series converges |
 :::
 
-For $k > 0$, $\mathcal{S}^k$ is a **delay**: the signal moves $k$ samples to the
+For $k > 0$, $\mathcal{S}^k$ is a **delay**\index{delay}: the signal moves $k$ samples to the
 right, so each value appears $k$ steps later. For $k < 0$ it is an
 **advance**. Note that $\mathcal{S}^j \mathcal{S}^k = \mathcal{S}^{j+k}$ and
 $\mathcal{S}^0$ is the identity.
@@ -361,7 +361,7 @@ def accumulate(x, n0):
 ::: {#def-linear-operator}
 ## Linear operator
 
-An operator $T$ is **linear** if
+An operator $T$ is **linear**\index{operator, linear} if
 $T(\alpha x + \beta w) = \alpha\, Tx + \beta\, Tw$ for all signals $x, w$ in its
 domain and all constants $\alpha, \beta$.
 :::
@@ -481,8 +481,8 @@ samples and "stretching" must invent them.
 ::: {#def-down-up-sampling}
 ## Down-sampling and up-sampling
 
-For an integer $M \geq 1$, **down-sampling** by $M$ keeps one sample in $M$:
-$(\mathcal{D}_M x)[n] = x[Mn]$. For an integer $L \geq 1$, **up-sampling** by
+For an integer $M \geq 1$, **down-sampling**\index{down-sampling} by $M$ keeps one sample in $M$:
+$(\mathcal{D}_M x)[n] = x[Mn]$. For an integer $L \geq 1$, **up-sampling**\index{up-sampling} by
 $L$ inserts $L - 1$ zeros between samples: $(\mathcal{U}_L x)[n] = x[n/L]$ if $L$
 divides $n$, and $0$ otherwise.
 :::
@@ -550,7 +550,7 @@ frequencies is a central topic of @sec-multirate.
 ## Even and odd signals
 
 A real signal is **even** if $x[-n] = x[n]$ for all $n$ and **odd** if
-$x[-n] = -x[n]$ for all $n$. Its **even part** and **odd part** are
+$x[-n] = -x[n]$ for all $n$. Its **even part**\index{even and odd parts} and **odd part** are
 
 $$
 x_e[n] = \frac{x[n] + x[-n]}{2}, \qquad x_o[n] = \frac{x[n] - x[-n]}{2}.
@@ -651,12 +651,12 @@ dies out or goes on forever.
 ::: {#def-energy-power}
 ## Energy and power
 
-The **energy** of a signal is
+The **energy**\index{energy} of a signal is
 $$
 E_x = \sum_{n=-\infty}^{\infty} |x[n]|^2 \in [0, \infty].
 $$
-Signals with $E_x < \infty$ are **square-summable** or of **finite energy**.
-Signals with $\sum_n |x[n]| < \infty$ are **absolutely summable**. The **power**
+Signals with $E_x < \infty$ are **square-summable**\index{square-summable signal} or of **finite energy**.
+Signals with $\sum_n |x[n]| < \infty$ are **absolutely summable**\index{absolutely summable signal}. The **power**\index{power of a signal}
 of a signal is
 $$
 P_x = \lim_{N \to \infty} \frac{1}{2N + 1}\sum_{n=-N}^{N} |x[n]|^2,
@@ -841,7 +841,7 @@ what a finite array *means* as a sequence.
 
 A finite-length signal becomes a sequence in two natural ways:
 
-- the **periodic extension** $\tilde{x}[n] = x[n \bmod N]$, which repeats it;
+- the **periodic extension**\index{periodic extension} $\tilde{x}[n] = x[n \bmod N]$, which repeats it;
 - the **finite-support extension** $\bar{x}[n] = x[n]$ for $0 \le n \le N-1$ and
   $\bar{x}[n] = 0$ otherwise, which pads it with zeros.
 
@@ -870,7 +870,7 @@ answers:
 
 Let $\mathbf{x} \in \mathbb{C}^N$ and let $k$ be an integer.
 
-1. $\mathcal{S}^k\tilde{x}$ is the periodic extension of the **circular shift**
+1. $\mathcal{S}^k\tilde{x}$ is the periodic extension of the **circular shift**\index{circular shift}
    $\mathbf{y}$, with $y[n] = x[(n - k) \bmod N]$.
 2. $\mathcal{S}^k\bar{x}$ is the finite-support extension, on the shifted
    interval $k \le n \le k + N - 1$, of $\mathbf{x}$ itself.
@@ -921,7 +921,7 @@ whenever the series converges for each $n$. It always does if $x$ has finite
 support. If the support has length $L \le N$, the copies do not overlap and
 each period shows an intact copy of $x$. If $L > N$, the copies overlap, and
 the samples near the ends of each copy are added to those of its neighbours.
-This **time-domain aliasing** is the exact mirror of the frequency aliasing
+This **time-domain aliasing**\index{aliasing!time-domain} is the exact mirror of the frequency aliasing
 of @sec-what-is-dsp, and @sec-dft will show that they are two sides of the
 same fact.
 
@@ -1060,9 +1060,9 @@ assert np.sum(y_ex**2) == 20, "the energy of y is not 20"
 See @sec-solution-02 for a worked solution.
 
 1. **Periodicity.** Decide whether each signal is periodic and, if so, give its
-   fundamental period: (a) $\cos(2\pi n/7)$; (b) $\cos(3\pi n/10)$;
-   (c) $\cos(n/4)$; (d) $\cos(2\pi n/6) + \cos(2\pi n/4)$;
-   (e) $\cos(\pi n^2/8)$. Prove each answer, then confirm it with
+   fundamental period: (a) $\cos(2\pi n/7)$; (b) $\cos(3\pi n/10)$; (c)
+   $\cos(n/4)$; (d) $\cos(2\pi n/6) + \cos(2\pi n/4)$; (e)
+   $\cos(\pi n^2/8)$. Prove each answer, then confirm it with
    `worst_mismatch`.
 2. **Order of operations.** Express $y[n] = x[3 - 2n]$ as a composition of a
    shift, a reversal and a down-sampling, in that order. Is there a different

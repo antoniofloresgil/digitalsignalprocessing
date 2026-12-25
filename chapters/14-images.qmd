@@ -39,9 +39,9 @@ def show(ax, img, title, vmin=0, vmax=255, cmap="gray"):
 ::: {#def-image}
 ## Image
 
-A **grey-level image** of $M$ rows and $N$ columns is a function
+A **grey-level image**\index{image} of $M$ rows and $N$ columns is a function
 $x[m, n]$, $0 \le m < M$, $0 \le n < N$. The row index $m$ grows downwards and
-the column index $n$ to the right. Each sample is a **pixel**, and its value is
+the column index $n$ to the right. Each sample is a **pixel**\index{pixel}, and its value is
 the brightness.
 :::
 
@@ -81,7 +81,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-The frequencies of an image are **spatial**: they count oscillations per pixel,
+The frequencies of an image are **spatial**\index{frequency!spatial}: they count oscillations per pixel,
 not per second. A two-dimensional sinusoid
 $$
 x[m, n] = \cos(\omega_1 m + \omega_2 n)
@@ -97,17 +97,17 @@ A system now maps images to images. To define it without worrying about
 borders we let the indices run over all integers, taking the image to be zero
 outside its frame. The **2-D unit impulse** $\delta[m, n]$ is 1 at
 $m = n = 0$ and 0 elsewhere: a single bright dot. As in @sec-lti, a system is
-**linear and shift-invariant** (LSI) if it is linear and, when the input is
+**linear and shift-invariant**\index{system!linear and shift-invariant} (LSI) if it is linear and, when the input is
 moved by any $(m_0, n_0)$, the output moves by the same amount.
 
 ::: {#thm-convolution-2d}
 ## LSI systems compute 2-D convolutions
 
 Let $\mathcal{T}$ be LSI and $h = \mathcal{T}\delta$, its **point spread
-function**. For every input $x$ with finitely many nonzero samples,
+function**\index{point spread function}. For every input $x$ with finitely many nonzero samples,
 $$
 (\mathcal{T}x)[m, n] = (x * h)[m, n] = \sum_{k}\sum_{l}x[k, l]\,h[m - k, n - l].
-$$
+$$\index{convolution!two-dimensional}
 :::
 
 ::: {.proof}
@@ -121,12 +121,12 @@ response to the sum is the sum of the responses with the weights $x[k, l]$.
 :::
 
 This is the proof of @thm-convolution with two indices. The array $h$, usually
-small, is called the **kernel** of the filter. Four kernels are worth knowing:
+small, is called the **kernel**\index{kernel} of the filter. Four kernels are worth knowing:
 
 - the **box**, $1/K^2$ on a $K \times K$ square, the 2-D moving average;
 - the **Gaussian**, proportional to $e^{-(m^2 + n^2)/2s^2}$, a smoother with no
   sharp border;
-- the **Sobel** kernel, a difference along one axis smoothed along the other,
+- the **Sobel**\index{Sobel kernel} kernel, a difference along one axis smoothed along the other,
   which responds to edges;
 - **sharpening**, the image plus a multiple of what smoothing removes,
   $x + \alpha\,(x - g * x)$.
@@ -172,7 +172,7 @@ useful kernels can do with far fewer.
 If $h[m, n] = a[m]\,b[n]$, then $x * h$ is obtained by convolving every column
 of $x$ with $a$ and then every row of the result with $b$. For kernels of $K$
 points per side this costs $2K$ multiplications per output pixel instead of
-$K^2$.
+$K^2$.\index{separable filter}
 :::
 
 ::: {.proof}
@@ -224,7 +224,7 @@ determine the image:
 $$
 x[m, n] = \frac{1}{MN}\sum_{k=0}^{M-1}\sum_{l=0}^{N-1}X[k, l]\,
 e^{j2\pi(km/M + ln/N)}.
-$$
+$$\index{discrete Fourier transform (DFT)!two-dimensional}
 :::
 
 ::: {.proof}
@@ -288,8 +288,8 @@ assert peaks == [(6, 3), (58, 61)], "the spectral peaks are not where expected"
 ```
 
 The magnitude says how much of each frequency there is; the phase says *where*
-it goes. For images the second is what we recognise. Mix the magnitude of one
-image with the phase of another:
+it goes. In images it is mostly the phase that carries what we recognise. To
+see it, mix the magnitude of one image with the phase of another:
 
 ```{python}
 #| label: fig-phase
@@ -313,8 +313,8 @@ plt.tight_layout()
 plt.show()
 ```
 
-This is why @sec-filter-design cared about linear phase: a filter that
-distorts the phase moves the parts of an image around.
+This is one more reason to care about linear phase (@sec-filter-design): a
+filter that distorts the phase moves the parts of an image around.
 
 ### Filtering in the frequency domain
 
@@ -343,7 +343,7 @@ convolution and the product of DFTs computes it, which pays for large kernels.
 We can also design a filter directly in frequency by choosing which
 coefficients to keep. Keeping a disc of low frequencies is an ideal low-pass
 filter, with the same defect as in one dimension: its impulse response
-oscillates and leaves **ringing** around edges. A smooth, Gaussian-shaped
+oscillates and leaves **ringing**\index{ringing} around edges. A smooth, Gaussian-shaped
 weighting does not.
 
 ```{python}
@@ -358,9 +358,9 @@ smooth = np.exp(-rho**2 / (2 * 0.06**2))
 h = np.zeros((256, 256))
 h[:5, :5] = 1 / 25                            # a kernel to check the theorem
 y = np.fft.ifft2(X * np.fft.fft2(h)).real
-assert np.allclose(y, signal.convolve2d(image, h[:5, :5], mode="same",
-                                        boundary="wrap")[
-    np.ix_((np.arange(256) - 2) % 256, (np.arange(256) - 2) % 256)]), (
+# convolve2d centres the kernel; h starts at (0, 0), two samples earlier
+centred = signal.convolve2d(image, h[:5, :5], mode="same", boundary="wrap")
+assert np.allclose(y, np.roll(centred, (2, 2), axis=(0, 1))), (
     "the DFT product is not the circular convolution")
 
 fig, axes = plt.subplots(1, 2, figsize=(6.5, 3.3))
@@ -373,9 +373,10 @@ plt.show()
 ## Changing the size: aliasing in two dimensions {#sec-images-resizing}
 
 Keeping one pixel out of $D$ in each direction is sampling at a lower rate.
-Exactly as in @sec-multirate, spatial frequencies above $\pi/D$ fold back, and
+Exactly as in @sec-multirate, spatial frequencies above $\pi/D$ radians per
+pixel, in either direction, fold back, and
 fine stripes turn into coarse patterns that were never there, called
-**moiré**. The remedy is the same: low-pass filter first.
+**moiré**\index{moiré}. The remedy is the same: low-pass filter first.
 
 ```{python}
 #| label: fig-moire
@@ -398,7 +399,7 @@ plt.show()
 
 Our 256 × 256 image takes 65,536 bytes as it is. JPEG typically stores a
 photograph in a tenth of that or less, with differences that are hard to see.
-It is a **lossy** format: the decoded image is not the original. The standard
+It is a **lossy**\index{JPEG} format: the decoded image is not the original. The standard
 is [@itut81]; @wallace1992 is a readable account. For grey levels the steps of
 the common (*baseline*) coder are:
 
@@ -420,7 +421,7 @@ poorly.
 If $c_0, \dots, c_{N-1}$ is an orthonormal basis of $\mathbb{R}^N$, such as the
 DCT-II basis of @def-dct-basis, then the $N^2$ images
 $b_{k,l}[m, n] = c_k[m]\,c_l[n]$ are an orthonormal basis of
-$\mathbb{R}^{N \times N}$.
+$\mathbb{R}^{N \times N}$.\index{discrete cosine transform (DCT)!two-dimensional}
 :::
 
 ::: {.proof}
@@ -528,12 +529,18 @@ print(f"nonzero coefficients: {np.mean(levels != 0):.1%}")
 ### Coding the integers
 
 After quantization most coefficients are zero, especially at high frequencies.
-JPEG reads each block along a **zigzag** path, from low to high frequencies, so
+JPEG reads each block along a **zigzag**\index{JPEG!zigzag scan} path, from low to high frequencies, so
 that the zeros come in long runs. It then codes each run together with the
 value that ends it, giving short codes to frequent combinations (*Huffman*
 coding). The constant coefficient of each block is coded as its difference from
 that of the previous block. We do not build the coder here. Instead we compare
-with a complete one: the JPEG encoder in the Pillow library.
+with a complete one: the JPEG encoder in the Pillow library. To measure the
+error we use the **peak signal-to-noise ratio**\index{peak signal-to-noise ratio (PSNR)} of a decoded image $y$,
+$$
+\mathrm{PSNR} = 10\log_{10}\frac{255^2}{\operatorname{mean}\,(x - y)^2}
+\quad\text{dB};
+$$
+the higher it is, the closer $y$ is to the original $x$.
 
 ```{python}
 def psnr(a, b):

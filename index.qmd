@@ -73,6 +73,9 @@ contains proofs that require further analysis, including completeness of
 function spaces, Fourier inversion and Plancherel. For a self-check after
 the exercises, see @sec-selected-solutions.
 
+The printed edition ends with an alphabetical index; in the web edition, use
+the search box.
+
 ## Acknowledgements
 
 The overall approach, signals first, frequency as a change of basis and a

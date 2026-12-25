@@ -46,7 +46,7 @@ For $N \ge 1$ and $k = 0, \dots, N-1$, the $k$-th **Fourier vector** of length
 $N$ is $\mathbf{w}_k \in \mathbb{C}^N$ with components
 $$
 w_k[n] = e^{j\frac{2\pi}{N}kn}, \qquad n = 0, \dots, N-1 .
-$$
+$$\index{Fourier basis}
 :::
 
 $\mathbf{w}_k$ is a complex exponential with frequency $\omega_k = 2\pi k/N$: it
@@ -75,7 +75,7 @@ $\mathbb{C}^N$ are a basis (@thm-orthonormal-expansion).
 ::: {#def-dft}
 ## DFT and inverse DFT
 
-The **DFT** of $\mathbf{x} \in \mathbb{C}^N$ is $\mathbf{X} \in \mathbb{C}^N$ with
+The **DFT**\index{discrete Fourier transform (DFT)} of $\mathbf{x} \in \mathbb{C}^N$ is $\mathbf{X} \in \mathbb{C}^N$ with
 $$
 X[k] = \langle\mathbf{x}, \mathbf{w}_k\rangle = \sum_{n=0}^{N-1} x[n]\, e^{-j\frac{2\pi}{N}kn},
 \qquad k = 0, \dots, N-1 .
@@ -197,7 +197,7 @@ print(f"bin spacing {fs / N} Hz; at 50 Hz: amplitude {2 * abs(X[k50]) / N:.3f}, 
 
 The estimates are slightly off because of the noise, which spreads its energy
 over all bins. When the frequency falls *between* bins, the energy of a single
-sinusoid also spreads over many bins; this **leakage**, and what to do about it,
+sinusoid also spreads over many bins; this **leakage**\index{leakage}, and what to do about it,
 is the subject of @sec-spectral-analysis.
 
 :::: {.content-visible when-format="html"}
@@ -244,7 +244,7 @@ $W_N = e^{-j2\pi/N}$, so that $X[k] = \sum_n x[n]W_N^{kn}$.
 4. **Real signals.** If $\mathbf{x}$ is real, then $X[N - k] = \overline{X[k]}$; hence
    $|X[k]|$ is symmetric and only bins $0, \dots, \lfloor N/2\rfloor$ carry
    information.
-5. **Parseval.** $\sum_n|x[n]|^2 = \frac1N\sum_k|X[k]|^2$, and
+5. **Parseval.**\index{Parseval's relation} $\sum_n|x[n]|^2 = \frac1N\sum_k|X[k]|^2$, and
    $\langle\mathbf{x},\mathbf{y}\rangle = \frac1N\langle\mathbf{X},\mathbf{Y}\rangle$.
 :::
 
@@ -294,7 +294,7 @@ half, which is all the information there is.
 ### Circular convolution
 
 The last property is the most important one. Define the **circular
-convolution** of $\mathbf{x}, \mathbf{y} \in \mathbb{C}^N$ as
+convolution**\index{convolution!circular} of $\mathbf{x}, \mathbf{y} \in \mathbb{C}^N$ as
 $$
 (\mathbf{x} \circledast \mathbf{y})[n] = \sum_{m=0}^{N-1} x[m]\, y[(n - m) \bmod N],
 \qquad n = 0, \dots, N-1 .
@@ -365,7 +365,7 @@ to $E$ and $O$, and so on down to length 1, where the DFT is the sample itself.
 ::: {#prp-fft-cost}
 ## Cost of the radix-2 FFT
 
-For $N = 2^p$, the recursion uses $\frac N2\log_2 N$ complex multiplications.
+For $N = 2^p$, the recursion uses $\frac N2\log_2 N$ complex multiplications.\index{fast Fourier transform (FFT)}
 :::
 
 ::: {.proof}
@@ -451,7 +451,7 @@ print(np.convolve([1, 2], [3, 1, 1]))
 
 Let $\mathbf{x}$ and $\mathbf{h}$ have lengths $L$ and $M$, and let
 $N \ge L + M - 1$. Pad both with zeros to length $N$. Then their circular
-convolution equals $x * h$ followed by $N - (L + M - 1)$ zeros.
+convolution equals $x * h$ followed by $N - (L + M - 1)$ zeros.\index{convolution!linear by DFT}
 :::
 
 ::: {.proof}
@@ -596,7 +596,7 @@ See @sec-solution-05 for a worked solution.
    block with a filter of length $M$ via the FFT with $N \ge B + M - 1$, and add
    the outputs, each shifted to the position of its block. Prove that the
    result equals the full linear convolution, and implement it.
-8. **Multiplying large integers.** A decimal number is a polynomial evaluated at
-   10. Multiply two 1000-digit integers by convolving their digit arrays with
+8. **Multiplying large integers.** A decimal number is a polynomial evaluated
+   at 10. Multiply two 1000-digit integers by convolving their digit arrays with
    the FFT, rounding, and propagating carries. Compare with Python's own integer
    product.

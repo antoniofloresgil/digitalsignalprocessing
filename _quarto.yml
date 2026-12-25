@@ -93,6 +93,9 @@ format:
     include-in-header:
       - styles/book.tex
       - styles/frontmatter.tex
+      - styles/index.tex
+    include-after-body:
+      - styles/print-index.tex
     filters:
       - tools/filters/part-titles.lua
       - tools/filters/pdf-structure.lua

@@ -214,7 +214,7 @@ This chapter lives in the last row.
 
 ## What is a software-defined radio {#sec-sdr-what}
 
-A **software-defined radio** (SDR) is a radio in which the functions that decide
+A **software-defined radio**\index{software-defined radio} (SDR) is a radio in which the functions that decide
 what the radio *is*, such as selecting a channel, demodulating, decoding, are
 carried out by a programmable processor and not by fixed hardware
 [@mitola1995; @reed2002; @collins2018]. The same device can then be a broadcast
@@ -381,9 +381,9 @@ whip of 75 cm. Raising the frequency of the signal solves the antenna.
 
 The second is **sharing**. If every station radiated its voice directly, they
 would all occupy the same frequencies and hear each other. By shifting each message
-to a different place of the spectrum, a different **carrier frequency**, many
+to a different place of the spectrum, a different **carrier frequency**\index{carrier}, many
 stations can transmit at once through the same air and a receiver can pick one by
-tuning. This is **frequency-division multiplexing**, the same idea as the one of
+tuning. This is **frequency-division multiplexing**\index{frequency-division multiplexing}, the same idea as the one of
 the telephone line of @sec-modem, now with the sky as the channel.
 
 A **carrier** is a sinusoid $A\cos(2\pi f_ct)$ with the frequency $f_c$ chosen for
@@ -399,9 +399,9 @@ $$
 s_{\mathrm{AM}}(t) = \big(1 + \mu\,m(t)\big)\cos(2\pi f_ct),
 \qquad |m(t)| \le 1,\ 0 < \mu \le 1.
 $$
-This is **amplitude modulation** (AM), used in medium-wave broadcasting. The
+This is **amplitude modulation**\index{modulation!amplitude} (AM), used in medium-wave broadcasting. The
 envelope of the carrier is the message. The alternative is to vary the
-**frequency**. In **frequency modulation** (FM) the amplitude is constant and the
+**frequency**. In **frequency modulation**\index{modulation!frequency} (FM) the amplitude is constant and the
 *instantaneous frequency* follows the message:
 $$
 s_{\mathrm{FM}}(t) = A\cos\big(\varphi(t)\big),
@@ -516,7 +516,7 @@ with amplitudes $|J_n(\beta)|$; the power is shared among them, and, since
 $\sum J_n^2 = 1$, it does not depend on $\beta$: *the modulation moves power from
 the carrier to the sidelines, it does not create it*. How many lines matter? The
 Bessel functions decay quickly for $|n|$ larger than $\beta$, and a classic rule of
-thumb, **Carson's rule** [@carson1922], says that nearly all of the power is within
+thumb, **Carson's rule**\index{Carson's rule} [@carson1922], says that nearly all of the power is within
 the band of width
 $$
 B_{\mathrm{Carson}} = 2(\Delta f + f_m) = 2f_m(\beta + 1),
@@ -572,14 +572,14 @@ band: a channel is 200 kHz wide, about as much as the signal needs.
 
 A radio signal is real and has a high frequency, but its information is in a
 narrow band around the carrier. The tool that separates the two is the **complex
-envelope**. Any real signal of the form
+envelope**\index{complex envelope}. Any real signal of the form
 $$
 s(t) = I(t)\cos(2\pi f_ct) - Q(t)\sin(2\pi f_ct)
 $$
 with $I$ and $Q$ real signals of bandwidth $W < f_c$, can be written
 $s(t) = \operatorname{Re}\{z(t)\,e^{j2\pi f_ct}\}$ with $z(t) = I(t) + jQ(t)$, the
 complex envelope (@sec-complex-numbers). $I$ is called the **in-phase** and $Q$
-the **quadrature** component. For FM, $z(t) = A\,e^{j2\pi k_f\int m}$: a
+the **quadrature**\index{quadrature} component. For FM, $z(t) = A\,e^{j2\pi k_f\int m}$: a
 complex number of constant modulus whose angle carries the message. The receiver
 recovers $z$ with the circuit of @fig-sdr-chains: the mixer.
 
@@ -661,7 +661,7 @@ $$
 \frac{F_s}{2\pi}\arg\big(z[n]\,\overline{z[n-1]}\big) = \frac{F_s}{2\pi}\big(\phi[n] - \phi[n-1]\big),
 $$
 whatever the amplitudes $a[n]$. If $\phi[n] = 2\pi\sum_{k\le n}f_k/F_s$, the
-left-hand side equals $f_n$, the instantaneous frequency in Hz.
+left-hand side equals $f_n$, the instantaneous frequency in Hz.\index{FM discriminator}
 :::
 
 ::: {.proof}
@@ -761,7 +761,7 @@ of an FM demodulator is *not* white: its power density grows with the square of
 the frequency (we measure it in the later stages). The audio of music has most
 of its energy at low frequencies and much less near 15 kHz, so the high
 frequencies are the ones most damaged. The station compensates in advance: it
-boosts the high frequencies before modulating, this is **pre-emphasis**, and the
+boosts the high frequencies before modulating, this is **pre-emphasis**\index{pre-emphasis and de-emphasis}, and the
 receiver cancels the boost with the inverse filter, **de-emphasis**, which
 also lowers the noise at the same frequencies. The time constant of the analog
 curve, $\tau = 50\ \mu$s in Europe and $75\ \mu$s in the Americas, corresponds to
@@ -1936,7 +1936,7 @@ plt.show()
 
 The formula is right to within a fraction of a decibel from about 12 dB of
 carrier-to-noise ratio, and below it the audio falls much faster than the
-carrier: the **FM threshold**. It is the reason why a weak FM station does not
+carrier: the **FM threshold**\index{FM threshold}. It is the reason why a weak FM station does not
 fade gradually like an AM one: it is clean, and then crackles, and then it is
 lost.
 
@@ -2292,7 +2292,7 @@ on the pilot. The amplitude of the pilot, 8 to 9 % of the full deviation, is wha
 broadcast station uses. The spectrum of the composite signal of the first one has the structure of
 @fig-mpx, with the mono baseband and its sharp cut at 15 kHz, the pilot, the difference
 signal around 38 kHz and, which we did not simulate, the two lobes of the data
-subcarrier of the **RDS** system at 57 kHz (Exercise 4). The second one is a
+subcarrier of the **RDS**\index{RDS} system at 57 kHz (Exercise 4). The second one is a
 programme of classical music, almost mono, and the two channels come out
 correlated at 0.98. And a real recording differs from ours in ways that are good
 to know about:

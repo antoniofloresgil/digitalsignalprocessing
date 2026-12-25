@@ -5,7 +5,8 @@ axis, and with the hardware that crosses between the analog and the digital
 worlds. @sec-what-is-dsp introduced the uniform quantizer and bounded its error. Here we derive the
 6 dB-per-bit rule for a uniform input, then build the model that engineers actually use, quantization error as additive
 white noise, and examine when it holds and when it fails. We then look at
-non-uniform quantization, used in telephony, and at how A/D and D/A
+non-uniform quantization, used in telephony, at arithmetic with finite
+precision inside the processor, and at how A/D and D/A
 converters work. The chapter corresponds to Chapter 10 of @prandoni2008.
 
 By the end of the chapter you should be able to:
@@ -15,6 +16,8 @@ By the end of the chapter you should be able to:
 - derive and measure the SNR of a quantized sinusoid, $6.02B + 1.76$ dB;
 - explain what dither does and why it helps;
 - compare uniform and $\mu$-law quantization over a range of signal levels;
+- choose between fixed and floating point, and predict the effects of overflow
+  and rounding inside a filter;
 - describe flash and successive-approximation A/D converters;
 - compute the effect of the zero-order hold in a D/A converter, and design
   around it.
@@ -101,7 +104,7 @@ replaces the first by the second.
 The quantized signal is written $Q(x[n]) = x[n] + e[n]$, and the error $e$ is
 modelled as white noise, uniformly distributed on $[-\Delta/2, \Delta/2]$ and
 uncorrelated with $x$. Its power is $\Delta^2/12$ and its PSD is flat,
-$S_e(e^{j\omega}) = \Delta^2/12$.
+$S_e(e^{j\omega}) = \Delta^2/12$.\index{quantization!noise model}
 :::
 
 The marginal distribution of the error is exactly uniform in the case of @prp-six-db-per-bit: for an input
@@ -185,7 +188,7 @@ than loud ones. We return to this below.
 
 ## Dither
 
-When the model fails, it can be forced to hold. **Dither** is a small random
+When the model fails, it can be forced to hold. **Dither**\index{dither} is a small random
 signal added to the input *before* quantization. A classic choice, triangular
 dither with amplitude $\pm\Delta$ (the sum of two independent uniform variables on
 $[-\Delta/2, \Delta/2]$), makes the first two moments of the total error
@@ -241,7 +244,7 @@ C(x) = \operatorname{sign}(x)\,\frac{\ln(1 + \mu|x|)}{\ln(1 + \mu)}, \qquad
 C^{-1}(y) = \operatorname{sign}(y)\,\frac{(1 + \mu)^{|y|} - 1}{\mu},
 $$
 and the $\mu$-law quantizer is $x \mapsto C^{-1}(Q(C(x)))$. North American and
-Japanese telephony use $\mu = 255$ with 8 bits.
+Japanese telephony use $\mu = 255$ with 8 bits.\index{companding, $\mu$-law}
 :::
 
 For $\mu|x| \gg 1$, $C(x) \approx \frac{\ln\mu|x|}{\ln(1 + \mu)}$, so a uniform step in
@@ -299,12 +302,12 @@ value inside a processor has a finite number of bits too.
 
 In the two's complement format $\mathrm{Q}m.n$ a word of $1 + m + n$ bits holds
 an integer $I$ with $-2^{m+n} \le I < 2^{m+n}$ and represents the number
-$I\,2^{-n}$.
+$I\,2^{-n}$.\index{fixed point}
 :::
 
 The numbers are equally spaced, with step $\Delta = 2^{-n}$, over the range
 $[-2^m, 2^m)$. The common Q15 (that is, Q0.15) covers $[-1, 1)$ in 16 bits.
-**Floating point** stores a sign, a significand and an exponent, so the spacing
+**Floating point**\index{floating point} stores a sign, a significand and an exponent, so the spacing
 grows with the number: rounding to the nearest value has a small *relative*
 error, at most $2^{-24}$ in single precision and $2^{-53}$ in double precision,
 for numbers in the normal range [@goldberg1991]. Floating point frees the
@@ -326,7 +329,7 @@ assert abs(acc - 10_000) > 1, "float32 accumulation should show a visible error"
 ### Overflow
 
 A sum of two Q15 numbers may not fit in Q15. Hardware then either **wraps
-around**, keeping the low bits, or **saturates**, returning the largest or
+around**\index{overflow}, keeping the low bits, or **saturates**, returning the largest or
 smallest number. Wrapping turns a large positive value into a large negative
 one, which is far worse than clipping. Yet it has a useful property.
 
@@ -347,7 +350,7 @@ congruent modulo $2^b$ are equal.
 
 For a filter, the output is bounded by $|y[n]| \le \max|x|\sum_k|h[k]|$
 (@thm-bibo). Scaling the input so that this bound fits in the format rules out
-overflow; the margin kept for this is called **headroom**.
+overflow; the margin kept for this is called **headroom**\index{headroom}.
 
 ```{python}
 terms = np.array([30000, 20000, -25000], dtype=np.int16)
@@ -388,7 +391,7 @@ $|a\,y[n - 1]|$. Induction on $n$ does the rest.
 :::
 
 Without rounding the output would tend to zero. With it, the filter holds a
-constant value or, for $a < 0$, oscillates: a **limit cycle**, audible as a
+constant value or, for $a < 0$, oscillates: a **limit cycle**\index{limit cycle}, audible as a
 faint tone in the silence.
 
 ```{python}
@@ -428,18 +431,18 @@ care.
 ## A/D converters
 
 An **analog-to-digital converter** (ADC) samples and quantizes. In front of it
-sits the anti-aliasing filter of @sec-sampling, and a **sample-and-hold** circuit
+sits the anti-aliasing filter of @sec-sampling, and a **sample-and-hold**\index{sample-and-hold} circuit
 that freezes the input voltage while the conversion runs. Two architectures
 illustrate the trade-offs between speed and complexity.
 
-A **flash** converter compares the input simultaneously with the $2^B - 1$
+A **flash**\index{converter!flash} converter compares the input simultaneously with the $2^B - 1$
 thresholds between quantization levels, using one comparator per threshold.
 The comparators that answer "above" form a *thermometer code*, which logic
 converts to a binary number. It is the fastest architecture, one comparison
 time per sample, but its size doubles with every bit, so it is used for 6 to 8
 bits at very high rates (oscilloscopes, radar).
 
-A **successive-approximation** (SAR) converter uses a single comparator and a
+A **successive-approximation**\index{converter!successive-approximation} (SAR) converter uses a single comparator and a
 D/A converter, and finds the code by **binary search**: it tries the most
 significant bit, keeps it if the D/A output is still below the input, and moves
 to the next bit. After $B$ comparisons the code is the quantizer's interval
@@ -466,7 +469,7 @@ assert np.allclose(-1 + (codes + 0.5) * step, quantize(x, 10)), (
 print("SAR conversion equals the uniform quantizer for 10 000 random inputs")
 ```
 
-**Sigma-delta** converters, used for audio and precision measurement, take a
+**Sigma-delta**\index{sigma-delta modulation} converters, used for audio and precision measurement, take a
 third route: they sample far faster than needed with a quantizer of very few
 bits, sometimes one, and use feedback and filtering to push the quantization
 noise out of the signal band. They are the subject of the last section of
@@ -474,7 +477,7 @@ noise out of the signal band. They are the subject of the last section of
 
 ## D/A converters and the zero-order hold
 
-A **digital-to-analog converter** (DAC) turns each number into a voltage and holds
+A **digital-to-analog converter**\index{converter!digital-to-analog} (DAC) turns each number into a voltage and holds
 it for one sampling period. Its output is the zero-order-hold interpolation of
 @sec-sampling,
 $$
@@ -506,7 +509,7 @@ The output spectrum is the periodic spectrum of the samples, with copies
 effects follow. Within the band, the sinc causes a **droop**: at $F_s/2$ the
 gain is $\operatorname{sinc}(1/2) = 2/\pi$, or $-3.92$ dB. Outside the band, the images
 are attenuated but not removed, so the DAC must be followed by an analog
-**reconstruction filter**, and the droop can be compensated by a digital
+**reconstruction filter**\index{reconstruction filter}, and the droop can be compensated by a digital
 pre-emphasis filter. We simulate a DAC on a fine grid and measure both effects.
 
 ```{python}
@@ -583,7 +586,7 @@ half of full scale. How many bits are needed?
 
 **Solution.** By @prp-snr-sinusoid a full-scale sinusoid gives
 $6.02B + 1.76$ dB, and halving the amplitude costs $20\log_{10}2 = 6.02$ dB.
-So $6.02B + 1.76 - 6.02 \ge 70$, that is, $B \ge 12.33$: **13 bits**. The bit
+So $6.02B + 1.76 - 6.02 \ge 70$, that is, $B \ge 12.34$: **13 bits**. The bit
 beyond 12 is spent on headroom.
 :::
 

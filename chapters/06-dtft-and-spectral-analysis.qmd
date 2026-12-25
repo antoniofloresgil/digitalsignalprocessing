@@ -9,8 +9,8 @@ sampled signals come from continuous ones, with their own notion of frequency.
 This chapter deals with all four. It introduces the **discrete-time Fourier
 transform** (DTFT), the spectrum of an infinite sequence, and shows that the DFT
 samples it. It explains **leakage** and how windows control it, builds the
-**spectrogram** for signals that change over time, and ends with the
-**Fourier series** and the **Fourier transform** of continuous-time signals,
+**spectrogram**\index{spectrogram} for signals that change over time, and ends with the
+**Fourier series** and the **Fourier transform**\index{Fourier transform} of continuous-time signals,
 just as far as Part IV needs them. The material corresponds to Sections
 4.3–4.9 of @prandoni2008.
 
@@ -48,7 +48,7 @@ infinite sequence needs a continuum of them.
 ::: {#def-dtft}
 ## DTFT
 
-The **DTFT** of an absolutely summable signal $x$ is the function
+The **DTFT**\index{discrete-time Fourier transform (DTFT)} of an absolutely summable signal $x$ is the function
 $$
 X(e^{j\omega}) = \sum_{n=-\infty}^{\infty} x[n]\,e^{-j\omega n}, \qquad \omega \in \mathbb{R}.
 $$
@@ -143,8 +143,8 @@ assert np.allclose(dtft(0.8**n_long, n_long, omega), 1 / (1 - 0.8 * np.exp(-1j *
     "the DTFT of the exponential is wrong")
 ```
 
-The pulse transform has a **main lobe** around $\omega = 0$, of width $4\pi/N$
-between its first zeros at $\pm 2\pi/N$, and **side lobes** that decay slowly.
+The pulse transform has a **main lobe**\index{main lobe} around $\omega = 0$, of width $4\pi/N$
+between its first zeros at $\pm 2\pi/N$, and **side lobes**\index{side lobes} that decay slowly.
 Both features will matter shortly.
 
 ## The DFT samples the DTFT
@@ -165,7 +165,7 @@ Both are $\sum_{n=0}^{L-1}x[n]e^{-j2\pi kn/N}$: the padded zeros add nothing.
 :::
 
 So the DFT of a finite signal shows its DTFT at $N$ equally spaced frequencies.
-**Zero padding**, that is computing the DFT with $N$ larger than the signal,
+**Zero padding**\index{zero padding}, that is computing the DFT with $N$ larger than the signal,
 shows *the same DTFT* at more frequencies. It draws a smoother picture but adds
 no information: the DTFT was already determined by the $L$ samples, and
 @thm-dft-inversion recovers them from any $N \ge L$ of its samples.
@@ -217,7 +217,7 @@ $$
 X(e^{j\omega}) = \frac A2e^{j\varphi}W(e^{j(\omega - \omega_0)}) + \frac A2e^{-j\varphi}W(e^{j(\omega + \omega_0)}) .
 $$
 Instead of two infinitely thin spectral lines at $\pm\omega_0$, we see two copies
-of the window's transform. Its main lobe limits **resolution**: two sinusoids
+of the window's transform. Its main lobe limits **resolution**\index{resolution}: two sinusoids
 closer than about one main-lobe width merge into one peak. Its side lobes cause
 **leakage**: a strong sinusoid spreads energy over the whole spectrum and can
 hide a weak one far away. The DFT samples this picture; when $\omega_0$ falls
@@ -225,7 +225,7 @@ exactly on a bin, the samples hit the zeros of the side lobes, which is why
 @prp-dft-of-cosine found clean spikes, and why that case is the exception.
 
 The remedy is to replace $r_L$ by a **window** that goes smoothly to zero at
-both ends, such as the **Hann window**
+both ends, such as the **Hann window**\index{Hann window}\index{window}
 $w[n] = \frac12\big(1 - \cos(2\pi n/L)\big)$, $0 \le n \le L-1$. Its side lobes are
 much lower, at the price of a main lobe twice as wide. We measure both for
 $L = 64$:
@@ -328,7 +328,7 @@ Hann (or a relative such as Hamming or Blackman) for everything else.
 ## Time–frequency analysis: the spectrogram
 
 A single DFT of a whole recording says which frequencies occur, but not when.
-The **short-time Fourier transform** (STFT) cuts the signal into short
+The **short-time Fourier transform**\index{short-time Fourier transform} (STFT) cuts the signal into short
 overlapping segments, multiplies each by a window, and computes one DFT per
 segment. The squared magnitudes, arranged as an image with time horizontally
 and frequency vertically, form the **spectrogram**.
@@ -422,7 +422,7 @@ The segment length $L$ fixes a trade-off. Bins are $F_s/L$ Hz apart and the main
 lobe of the window is a few bins wide, so frequency resolution improves with
 $L$. But a segment spans $L/F_s$ seconds, and anything that happens within it is
 smeared over that time, so time resolution worsens with $L$. No choice of $L$
-gives both: this is the time–frequency **uncertainty principle** of signal
+gives both: this is the time–frequency **uncertainty principle**\index{uncertainty principle} of signal
 analysis. @thm-uncertainty states it precisely, with spreads measured by
 standard deviations, and proves it (see also Section 4.8 of @prandoni2008). A chirp, whose
 frequency rises steadily, shows the trade-off well.
@@ -520,7 +520,7 @@ of complex exponentials, now with frequencies $k/T$ Hz for every integer $k$.
 ::: {#def-fourier-series}
 ## Fourier series
 
-For an integrable $T$-periodic signal $x(t)$, the **Fourier coefficients** are
+For an integrable $T$-periodic signal $x(t)$, the **Fourier coefficients**\index{Fourier series} are
 $$
 c_k = \frac1T\int_0^T x(t)\,e^{-j2\pi kt/T}\,dt, \qquad k \in \mathbb{Z},
 $$
@@ -562,7 +562,7 @@ per period that error is small for low $k$.
 ### The Gibbs phenomenon
 
 Where $x$ is smooth, the partial sums converge to it. At a jump they converge to
-the midpoint, but near the jump they **overshoot**, and the overshoot does not
+the midpoint, but near the jump they **overshoot**\index{Gibbs phenomenon}, and the overshoot does not
 shrink as $K$ grows: it only gets narrower. For a jump of height $h$, the
 maximum of $S_K$ exceeds the upper value by a quantity that tends to
 $h\left(\frac{1}{\pi}\operatorname{Si}(\pi) - \frac12\right) \approx 0.0895\,h$,

@@ -70,13 +70,13 @@ ax.legend(loc="lower left")
 plt.show()
 ```
 
-The list of readings is a **discrete-time signal**. We write its values as
+The list of readings is a **discrete-time signal**\index{signal!discrete-time}. We write its values as
 $x[n]$, where the integer $n$ is the position in the list. The square brackets
 are a reminder that $n$ only takes integer values: there is no reading at day
 2.5. In @sec-discrete-time-signals we make this precise: a discrete-time signal
 is a function from the integers $\mathbb{Z}$ to the real (or complex) numbers.
 
-The grey curve is a **continuous-time signal**, written $x(t)$ with round
+The grey curve is a **continuous-time signal**\index{signal!continuous-time}, written $x(t)$ with round
 brackets, because $t$ can be any real number. Physics happens in continuous
 time; computers only ever see lists. Here the list is $x[n] = x(n)$: reading
 number $n$ is the value of the curve at day $n$.
@@ -170,7 +170,7 @@ The failure has a simple interpretation. Read every 6 days, the 6-day
 oscillation is caught at the same point of its cycle every time, so in the
 samples it looks like a *constant* and adds to the mean. A fast oscillation
 has disguised itself as something slower, here as something of frequency
-zero. This effect is called **aliasing**, and it is the subject of the next
+zero. This effect is called **aliasing**\index{aliasing}, and it is the subject of the next
 section.
 
 ## Discrete time: how often should we look?
@@ -182,7 +182,7 @@ $$
 x[n] = x(n T_s), \qquad n \in \mathbb{Z}.
 $$
 
-The number of samples per second, $F_s = 1/T_s$, is the **sampling frequency**.
+The number of samples per second, $F_s = 1/T_s$, is the **sampling frequency**\index{sampling frequency}.
 Between samples we know nothing. Is that a problem?
 
 It depends on how fast the signal moves. The next experiment samples a
@@ -314,7 +314,7 @@ adding more terms does not help.
 Two practical remarks complete the picture. First, no real signal satisfies
 the hypothesis exactly: a nonzero signal that lasts a finite time always
 contains arbitrarily high frequencies (@sec-sampling). This is why every
-sampler is preceded by an analog **anti-aliasing filter** that removes the
+sampler is preceded by an analog **anti-aliasing filter**\index{anti-aliasing filter} that removes the
 frequencies above $F_s/2$ before they can alias. Second, that filter cannot
 go from passing everything to blocking everything at a single frequency, so
 $F_s$ is chosen with some margin above $2 f_{\max}$. Audio CDs use
@@ -339,14 +339,14 @@ Let $x_{\min} < x_{\max}$, let $B \geq 1$ be an integer, $L = 2^B$ and
 $\Delta = (x_{\max} - x_{\min})/L$ (the **step**). Split
 $[x_{\min}, x_{\max}]$ into $L$ intervals of width $\Delta$, numbered
 $i = 0, \dots, L-1$. The uniform quantizer maps a real $x$ to the centre of
-its interval:
+its interval:\index{quantizer!uniform}
 
 $$
 Q(x) = x_{\min} + \left(i(x) + \tfrac12\right)\Delta, \qquad
 i(x) = \min\!\Big(\max\!\Big(\Big\lfloor \frac{x - x_{\min}}{\Delta}\Big\rfloor, 0\Big), L-1\Big).
 $$
 
-The difference $e = Q(x) - x$ is the **quantization error**.
+The difference $e = Q(x) - x$ is the **quantization error**\index{quantization!error}.
 :::
 
 ```{python}
@@ -371,7 +371,7 @@ an interval of width $\Delta$ whose centre is $Q(x)$. If $x = x_{\max}$, then
 $i(x) = L-1$ and $Q(x) = x_{\max} - \Delta/2$.
 :::
 
-Outside $[x_{\min}, x_{\max}]$ the quantizer **saturates** (*overload*) and the
+Outside $[x_{\min}, x_{\max}]$ the quantizer **saturates**\index{saturation} (*overload*) and the
 error grows without bound, so the range must be chosen to cover the signal.
 
 ```{python}
@@ -394,7 +394,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-The usual measure of the damage is the **signal-to-noise ratio**: the mean of
+The usual measure of the damage is the **signal-to-noise ratio**\index{signal-to-noise ratio}: the mean of
 the squared signal divided by the mean of the squared error, that is, how much
 stronger the signal is than the error. When the signal and the error are
 modelled as random variables $X$ and $E$, the means are expectations. The ratio
@@ -480,7 +480,7 @@ plt.show()
 ```
 
 The anti-aliasing filter removes the frequencies above $F_s/2$; the sampler
-and the quantizer form the **A/D converter** (analog to digital). The middle
+and the quantizer form the **A/D converter**\index{converter!analog-to-digital} (analog to digital). The middle
 block is just a program. The **D/A converter** at the end turns numbers back
 into a voltage that changes in steps, and an analog **reconstruction** (output)
 **filter** smooths the steps (@sec-quantization). Most of this book lives in the middle block, where everything

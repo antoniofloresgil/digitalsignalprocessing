@@ -38,7 +38,7 @@ plt.rcParams["figure.figsize"] = (7, 3)
 ::: {#def-complex}
 ## Complex numbers
 
-A **complex number** is an ordered pair of real numbers, written
+A **complex number**\index{complex number} is an ordered pair of real numbers, written
 $z = a + jb$, with **real part** $\operatorname{Re} z = a$ and **imaginary part**
 $\operatorname{Im} z = b$. Sum and product are defined by
 $$
@@ -65,7 +65,7 @@ print(z + w, z * w, z / w, (1j) ** 2)
 ::: {#def-conjugate-modulus}
 ## Conjugate and modulus
 
-The **conjugate** of $z = a + jb$ is $\bar z = a - jb$, and its **modulus** is
+The **conjugate**\index{conjugate} of $z = a + jb$ is $\bar z = a - jb$, and its **modulus** is
 $|z| = \sqrt{a^2 + b^2}$.
 :::
 
@@ -97,7 +97,7 @@ $$
 z = r(\cos\theta + j\sin\theta), \qquad r = |z| > 0,
 $$
 
-where $\theta$, the **argument** of $z$, is the angle from the positive real
+where $\theta$, the **argument**\index{argument of a complex number} of $z$, is the angle from the positive real
 axis to the arrow from 0 to $z$. The argument is defined up to multiples of
 $2\pi$. Its **principal value**, in $(-\pi, \pi]$, is what `np.angle` returns;
 `np.abs` returns the modulus.
@@ -168,7 +168,7 @@ theorem.
 ::: {#thm-euler}
 ## Euler's formula
 
-For every real $\theta$, $e^{j\theta} = \cos\theta + j\sin\theta$.
+For every real $\theta$, $e^{j\theta} = \cos\theta + j\sin\theta$.\index{Euler's formula}
 :::
 
 ::: {.proof}
@@ -215,7 +215,7 @@ $1/N$. Both give the point at angle $\theta$ on the unit circle.
 For real $\theta, \phi$ and integer $n$:
 
 1. $|e^{j\theta}| = 1$, and every complex $z \ne 0$ can be written
-   $z = |z|e^{j\theta}$ (**polar form**);
+   $z = |z|e^{j\theta}$ (**polar form**\index{polar form});
 2. $e^{j\theta}e^{j\phi} = e^{j(\theta + \phi)}$ and $(e^{j\theta})^n = e^{jn\theta}$;
 3. $e^{j\theta} = 1$ if and only if $\theta$ is a multiple of $2\pi$;
 4. $\displaystyle\cos\theta = \frac{e^{j\theta} + e^{-j\theta}}{2}$ and
@@ -241,13 +241,13 @@ with no memorisation at all.
 ::: {#def-complex-exponential-signal}
 ## Complex exponential signal
 
-For $A > 0$ and real $\omega, \varphi$, the **complex exponential signal** is
+For $A > 0$ and real $\omega, \varphi$, the **complex exponential signal**\index{complex exponential} is
 $$
 x[n] = A\,e^{j(\omega n + \varphi)} = \big(Ae^{j\varphi}\big)\,e^{j\omega n},
 \qquad n \in \mathbb{Z}.
 $$
 The complex number $Ae^{j\varphi}$, which holds amplitude and phase together,
-is its **phasor**.
+is its **phasor**\index{phasor}.
 :::
 
 By Euler's formula its real and imaginary parts are the real sinusoids

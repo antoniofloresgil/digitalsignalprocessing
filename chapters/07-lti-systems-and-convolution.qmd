@@ -1,10 +1,10 @@
 # LTI Systems and Convolution {#sec-lti}
 
-A **system** takes a signal and returns another one: a smoother that removes
+A **system**\index{system} takes a signal and returns another one: a smoother that removes
 noise from sensor readings, an equaliser that boosts the bass of a song, the
 echo of a room, a telephone line. Most of the systems that signal processing
 designs or models share two properties: they are **linear** and
-**time-invariant** (LTI). These two properties alone force a system to act by
+**time-invariant**\index{system!LTI} (LTI). These two properties alone force a system to act by
 **convolution** with a single signal, its impulse response, and to act on
 every complex exponential by simple multiplication. That is why the Fourier
 analysis of Part II is the natural language for filters.
@@ -24,6 +24,8 @@ By the end of the chapter you should be able to:
 - decide causality and BIBO stability from the impulse response;
 - implement the moving average and the leaky integrator, recursively and by
   convolution;
+- read the step response of a filter, and run a filter sample by sample or
+  block by block within a time budget;
 - compute and measure a frequency response, and use the convolution theorem;
 - say how long a filter takes to reach its steady state, and compute its phase
   delay and group delay;
@@ -105,7 +107,7 @@ average is LTI.
 ::: {#def-impulse-response}
 ## Impulse response
 
-The **impulse response** of a system $\mathcal{T}$ is $h = \mathcal{T}\delta$.
+The **impulse response**\index{impulse response} of a system $\mathcal{T}$ is $h = \mathcal{T}\delta$.
 :::
 
 ::: {#thm-convolution}
@@ -116,7 +118,7 @@ support,
 $$
 (\mathcal{T}x)[n] = \sum_{k=-\infty}^{\infty} x[k]\,h[n - k] = (x * h)[n],
 $$
-where the sum has finitely many nonzero terms.
+where the sum has finitely many nonzero terms.\index{convolution}
 :::
 
 ::: {.proof}
@@ -166,9 +168,9 @@ sum over all $n$ where it can be nonzero (@sec-dft).
 ::: {#def-causal-stable}
 ## Causal and BIBO-stable systems
 
-A system is **causal** if the output at time $n$ depends only on inputs at
+A system is **causal**\index{causality} if the output at time $n$ depends only on inputs at
 times $\le n$: whenever $x_1[m] = x_2[m]$ for all $m \le n$, then
-$(\mathcal{T}x_1)[n] = (\mathcal{T}x_2)[n]$. It is **BIBO-stable** (bounded input,
+$(\mathcal{T}x_1)[n] = (\mathcal{T}x_2)[n]$. It is **BIBO-stable**\index{stability!BIBO} (bounded input,
 bounded output) if every bounded input gives a bounded output.
 :::
 
@@ -210,14 +212,14 @@ complex $h$, use $x[m] = \overline{h[-m]}/|h[-m]|$.)
 
 Absolute summability, met in @prp-summability, is therefore the stability
 condition. A filter with finitely many nonzero $h[n]$, a **finite impulse
-response** (FIR) filter, is always stable. A filter with infinitely many, an
-**infinite impulse response** (IIR) filter, may or may not be.
+response**\index{filter!FIR} (FIR) filter, is always stable. A filter with infinitely many, an
+**infinite impulse response**\index{filter!IIR} (IIR) filter, may or may not be.
 
 ## Two smoothers
 
 ### The moving average
 
-The $M$-point **moving average** replaces each sample by the mean of the last
+The $M$-point **moving average**\index{moving average} replaces each sample by the mean of the last
 $M$:
 $$
 y[n] = \frac1M\sum_{k=0}^{M-1}x[n - k], \qquad h[n] = \frac1M \text{ for } 0 \le n \le M-1, \ 0 \text{ otherwise}.
@@ -241,7 +243,7 @@ filter: its output depends on its past outputs.
 
 With zero initial state, @eq-leaky-integrator is the LTI filter with impulse
 response $h[n] = (1 - \lambda)\lambda^nu[n]$, which is IIR, causal and, for
-$|\lambda| < 1$, stable, with $\sum_n h[n] = 1$.
+$|\lambda| < 1$, stable, with $\sum_n h[n] = 1$.\index{leaky integrator}
 :::
 
 ::: {.proof}
@@ -254,7 +256,7 @@ equals $x * h$. The geometric series gives $\sum_n|h[n]| = (1 - \lambda)/(1 - \l
 
 The leaky integrator needs one multiplication-and-add per sample, whatever the
 length of its memory, which is about $1/(1 - \lambda)$ samples. A recursion of
-this kind is a **difference equation**; `scipy.signal.lfilter(b, a, x)` runs it,
+this kind is a **difference equation**\index{difference equation}; `scipy.signal.lfilter(b, a, x)` runs it,
 with `b` the coefficients of the inputs and `a` those of the outputs
 (@sec-z-transform).
 
@@ -302,7 +304,7 @@ on $\omega$.
 ## Complex exponentials are eigenfunctions of LTI filters
 
 Let $h$ be absolutely summable and let $H(e^{j\omega})$ be its DTFT, the
-**frequency response** of the filter. Then for every real $\omega$,
+**frequency response**\index{frequency response} of the filter. Then for every real $\omega$,
 $h * e^{j\omega n} = H(e^{j\omega})\,e^{j\omega n}$. If $h$ is real and
 $H(e^{j\omega})\ne0$, then for every $A>0$ and $\varphi$,
 $$
@@ -321,8 +323,8 @@ of $\frac A2e^{j\varphi}H(e^{j\omega})e^{j\omega n}$.
 :::
 
 A sinusoid goes through an LTI filter unchanged in frequency. Its amplitude is
-multiplied by the **magnitude response** $|H(e^{j\omega})|$ and its phase is
-shifted by the **phase response** $\arg H(e^{j\omega})$. This is what "filter"
+multiplied by the **magnitude response**\index{magnitude response} $|H(e^{j\omega})|$ and its phase is
+shifted by the **phase response**\index{phase response} $\arg H(e^{j\omega})$. This is what "filter"
 means: each frequency is scaled by its own factor. By linearity, the response
 to any sum of sinusoids is the sum of the scaled sinusoids, and the inversion
 formula of the DTFT makes this exact for every absolutely summable input:
@@ -331,7 +333,7 @@ formula of the DTFT makes this exact for every absolutely summable input:
 ## Convolution theorem
 
 If $x$ and $h$ are absolutely summable, then so is $y = x * h$, and
-$Y(e^{j\omega}) = H(e^{j\omega})\,X(e^{j\omega})$.
+$Y(e^{j\omega}) = H(e^{j\omega})\,X(e^{j\omega})$.\index{convolution!theorem}
 :::
 
 ::: {.proof}
@@ -351,7 +353,7 @@ From @exm-dtft-pulse-exponential, the moving average has
 $H(e^{j\omega}) = \frac1Me^{-j\omega(M-1)/2}\frac{\sin(\omega M/2)}{\sin(\omega/2)}$, and the
 leaky integrator $H(e^{j\omega}) = \frac{1 - \lambda}{1 - \lambda e^{-j\omega}}$. Both
 equal 1 at $\omega = 0$, letting constant signals through unchanged, and are
-smaller at high frequencies: they are **low-pass** filters. We measure the
+smaller at high frequencies: they are **low-pass**\index{filter!low-pass} filters. We measure the
 magnitude response by feeding sinusoids and comparing output and input
 amplitudes once the start-up transient has died out (@sec-transient makes this
 precise), exactly as one would with a signal generator and an oscilloscope:
@@ -437,7 +439,7 @@ one [@smith1997].
 ::: {#def-step-response}
 ## Step response
 
-The **step response** of an LTI filter with impulse response $h$ is its output
+The **step response**\index{step response} of an LTI filter with impulse response $h$ is its output
 $s = h * u$ to the unit step.
 :::
 
@@ -458,7 +460,7 @@ series.
 :::
 
 Three numbers summarise a step response whose final value is 1. The **rise
-time** is the number of samples it takes to go from 10 % to 90 % of the step.
+time**\index{rise time} is the number of samples it takes to go from 10 % to 90 % of the step.
 The **overshoot** is how far it goes beyond the final value. The **settling
 time** is how long it takes to stay close to it. A filter that must preserve
 shapes wants a short rise and no overshoot.
@@ -548,7 +550,7 @@ one sample every $T = 1/F_s$ seconds and must deliver one output before the
 next arrives. A direct-form FIR filter of $M$ coefficients then needs the last
 $M$ inputs and $M$ multiply–accumulate operations per sample.
 
-The last $M$ inputs are kept in a **circular buffer**: an array of length $M$
+The last $M$ inputs are kept in a **circular buffer**\index{circular buffer}: an array of length $M$
 and an index $p$. Each new sample overwrites the oldest one and the index
 advances modulo $M$, so no data is ever moved.
 
@@ -603,7 +605,7 @@ so programs work on **blocks**: collect $B$ samples, filter them with compiled
 code, keeping the filter's memory from one block to the next, and send them
 out. A block cannot start until its last sample has arrived, and its output
 must be ready before the next block is complete. With one block being processed
-while the previous one plays, the **latency** from input to output is about
+while the previous one plays, the **latency**\index{latency} from input to output is about
 $2B/F_s$, plus the delay of the filter itself.
 
 ```{python}
@@ -641,8 +643,8 @@ difference is $-\sum_{k > n} h[k]e^{j\omega(n - k)}$, whose modulus is at most
 $\sum_{k > n}|h[k]|$. This is the tail of a convergent series.
 :::
 
-The output is therefore the **steady-state response**
-$H(e^{j\omega})e^{j\omega n}$ plus a **transient** that dies out. An FIR filter
+The output is therefore the **steady-state response**\index{steady state}
+$H(e^{j\omega})e^{j\omega n}$ plus a **transient**\index{transient} that dies out. An FIR filter
 with $M$ coefficients needs $M - 1$ samples; a recursive filter never finishes
 exactly, but for the leaky integrator the bound is $\lambda^{n+1}$, so one can
 compute how many samples to discard.
@@ -682,7 +684,7 @@ continuous in $\omega$.
 ## Phase delay and group delay
 
 On an interval where $H(e^{j\omega}) \ne 0$ and $\theta$ is differentiable, the
-**phase delay** and the **group delay** of the filter are
+**phase delay**\index{phase delay} and the **group delay**\index{group delay} of the filter are
 $$
 \tau_{\mathrm p}(\omega) = -\frac{\theta(\omega)}{\omega} \quad (\omega \ne 0),
 \qquad
@@ -766,7 +768,7 @@ print(f"envelope delay {D_env:.2f}, group delay at w0 {tau_g[0]:.2f}, "
 
 When $\theta(\omega) = -\omega D$ on a band, both delays equal the constant $D$
 there: all frequencies are delayed alike and the shape of a signal in that band
-is preserved. This is the **linear phase** of the moving average, with
+is preserved. This is the **linear phase**\index{linear phase} of the moving average, with
 $D = (M-1)/2$. `scipy.signal.group_delay` computes $\tau_{\mathrm g}$ from the
 coefficients of a filter.
 
@@ -809,7 +811,7 @@ returns in @sec-filter-design and @sec-sampling.
 cross-correlation. Cross-correlation is a convolution with the reversed
 pattern: $r_{rs}[k] = \sum_nr[n + k]s[n] = (r * h)[k + L - 1]$ with
 $h[n] = s[L - 1 - n]$, $0 \le n \le L-1$. A filter whose impulse response is the
-reversed pattern is a **matched filter**. It is the best possible linear
+reversed pattern is a **matched filter**\index{matched filter}. It is the best possible linear
 detector in white noise:
 
 ::: {#thm-matched-filter}
@@ -947,9 +949,9 @@ print(np.round(step_ex[:6], 4), np.round(np.abs(H_ex), 4))
 See @sec-solution-07 for a worked solution.
 
 1. **More counterexamples.** Decide whether each system is linear,
-   time-invariant, causal and stable, and prove it:
-   (a) $y[n] = x[n] - x[n - 1]$; (b) $y[n] = x[-n]$; (c) $y[n] = \cos(x[n])$;
-   (d) $y[n] = \sum_{k=-\infty}^{n}x[k]$; (e) $y[n] = \operatorname{median}(x[n-1], x[n], x[n+1])$.
+   time-invariant, causal and stable, and prove it: (a)
+   $y[n] = x[n] - x[n - 1]$; (b) $y[n] = x[-n]$; (c) $y[n] = \cos(x[n])$; (d)
+   $y[n] = \sum_{k=-\infty}^{n}x[k]$; (e) $y[n] = \operatorname{median}(x[n-1], x[n], x[n+1])$.
    Check your answers with `is_linear` and `is_time_invariant`.
 2. **Convolution by hand.** Compute $x * h$ for $x = (1, 2, 3)$ and
    $h = (1, -1)$ (both starting at $n = 0$), and for $x = u$ and $h = a^nu[n]$ with

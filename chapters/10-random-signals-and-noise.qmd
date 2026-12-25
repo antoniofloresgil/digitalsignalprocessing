@@ -47,9 +47,9 @@ every statement about expectations has a counterpart about averages of many
 samples: by the **law of large numbers**, the average of $K$ independent copies of
 a random variable with finite mean converges to the mean as $K \to \infty$.
 
-For a random variable $X$ with mean $\mu = \mathbb{E}[X]$, the **variance** is
+For a random variable $X$ with mean $\mu = \mathbb{E}[X]$, the **variance**\index{variance} is
 $\sigma^2 = \mathbb{E}[(X - \mu)^2] = \mathbb{E}[X^2] - \mu^2$. For two random variables,
-the **covariance** is $\operatorname{Cov}(X, Y) = \mathbb{E}[XY] - \mathbb{E}[X]\mathbb{E}[Y]$; they are
+the **covariance**\index{covariance} is $\operatorname{Cov}(X, Y) = \mathbb{E}[XY] - \mathbb{E}[X]\mathbb{E}[Y]$; they are
 **uncorrelated** if it is zero. Independent variables are uncorrelated, and the
 variance of a sum of uncorrelated variables is the sum of their variances.
 Uncorrelated does not imply independent:
@@ -76,7 +76,7 @@ $X^2$ is a function of $X$.
 ::: {#def-random-process}
 ## Random process, mean and autocorrelation
 
-A **discrete-time random process** is a sequence of random variables $x[n]$,
+A **discrete-time random process**\index{random process} is a sequence of random variables $x[n]$,
 $n \in \mathbb{Z}$, defined on the same probability space; a **realisation** is
 the ordinary signal obtained for one outcome. For a real process with
 $\mathbb{E}[x[n]^2] < \infty$, the **mean** is $m_x[n] = \mathbb{E}[x[n]]$ and the
@@ -86,10 +86,10 @@ $\mathbb{E}[x[n]^2] < \infty$, the **mean** is $m_x[n] = \mathbb{E}[x[n]]$ and t
 ::: {#def-wss}
 ## Wide-sense stationarity and white noise
 
-A real process is **wide-sense stationary** (WSS) if its mean is constant,
+A real process is **wide-sense stationary**\index{wide-sense stationarity} (WSS) if its mean is constant,
 $m_x[n] = m_x$, and its autocorrelation depends only on the difference of the
 indices: $\mathbb{E}[x[n + k]\,x[n]] = r_x[k]$ for all $n, k$. A WSS process with
-$m_x = 0$ and $r_x[k] = \sigma^2\delta[k]$ is **white noise** of variance $\sigma^2$.
+$m_x = 0$ and $r_x[k] = \sigma^2\delta[k]$ is **white noise**\index{white noise} of variance $\sigma^2$.
 :::
 
 A WSS process "looks the same" at all times, in terms of means and
@@ -106,7 +106,7 @@ for expectations, $|\mathbb{E}[XY]| \le \sqrt{\mathbb{E}[X^2]\mathbb{E}[Y^2]}$.
 Expectations are averages over many realisations (**ensemble averages**). In
 practice we usually have *one* long realisation and compute **time averages**,
 such as $\frac1N\sum_nx[n + k]x[n]$. For the processes in this book, which are
-**ergodic**, time averages converge to ensemble averages. For the mean this is a
+**ergodic**\index{ergodicity}, time averages converge to ensemble averages. For the mean this is a
 theorem, @thm-mean-ergodic, which says exactly when it holds (it fails for a
 random constant); we do not need the general theory for other averages, and we
 simply check them in each case.
@@ -161,7 +161,7 @@ autocorrelation.
 ::: {#def-psd}
 ## Power spectral density
 
-The **power spectral density** (PSD) of a WSS process with absolutely summable
+The **power spectral density**\index{power spectral density} (PSD) of a WSS process with absolutely summable
 autocorrelation is
 $$
 S_x(e^{j\omega}) = \sum_{k=-\infty}^{\infty}r_x[k]\,e^{-j\omega k}.
@@ -185,7 +185,7 @@ $$
 \mathbb{E}\left[\frac{|X_N(e^{j\omega})|^2}{N}\right] = \sum_{|k| < N}\Big(1 - \frac{|k|}{N}\Big)r_x[k]\,e^{-j\omega k}
 \ \xrightarrow[N \to \infty]{}\ S_x(e^{j\omega})
 $$
-for every $\omega$, uniformly.
+for every $\omega$, uniformly.\index{Wiener--Khinchin theorem}
 :::
 
 ::: {.proof}
@@ -201,7 +201,7 @@ bound depends on $\omega$.
 :::
 
 The quantity $|X_N(e^{j\omega})|^2/N$, evaluated at the DFT frequencies, is the
-**periodogram**, the most natural estimate of the PSD from data. The theorem
+**periodogram**\index{periodogram}, the most natural estimate of the PSD from data. The theorem
 says that it is right *on average*. It does not say that one periodogram is
 close to $S_x$, and indeed it is not:
 
@@ -233,7 +233,7 @@ plt.show()
 For Gaussian white noise each periodogram value is, approximately, the true PSD
 times an exponential random variable, whose standard deviation equals its mean
 whatever $N$ is: more samples give more frequencies, each one just as noisy.
-**Welch's method** cuts the signal into overlapping segments, multiplies each
+**Welch's method**\index{Welch's method} cuts the signal into overlapping segments, multiplies each
 by a window, computes their periodograms and averages them. Averaging $M$
 roughly independent estimates divides the standard deviation by about
 $\sqrt M$, at the price of the frequency resolution of a shorter segment: the
@@ -418,7 +418,7 @@ $$
 H(e^{j\omega}) = \frac{S_s(e^{j\omega})}{S_s(e^{j\omega})+S_w(e^{j\omega})}
 $$
 wherever the denominator is positive. Where it is zero, both processes have no
-power and we may set $H=0$.
+power and we may set $H=0$.\index{Wiener filter}
 :::
 
 ::: {.proof}
@@ -488,7 +488,7 @@ microphone. The adaptive filter predicts the unwanted component from nearby
 samples of the reference. With reference vector $\mathbf{u}_n$, weight vector
 $\mathbf{a}_n$ and main input $r[n]$, its residual is
 $e[n]=r[n]-\mathbf{a}_n^T\mathbf{u}_n$. The gradient of $e[n]^2/2$ with respect
-to the weights is $-e[n]\mathbf{u}_n$. The **least mean squares** update takes
+to the weights is $-e[n]\mathbf{u}_n$. The **least mean squares**\index{least mean squares (LMS)} update takes
 a step opposite to that gradient,
 $\mathbf{a}_{n+1}=\mathbf{a}_n+\mu e[n]\mathbf{u}_n$. It uses one observation
 per update. It works best when the reference is informative about the
@@ -563,7 +563,7 @@ equals $\sum_n |v[n]x[n]|^2$ by @prp-dft-properties.
 :::
 
 The ratio of spectrum and density scalings is the window's **equivalent
-noise bandwidth** $F_s\sum v[n]^2/(\sum v[n])^2$ in Hz. It equals the bandwidth
+noise bandwidth**\index{equivalent noise bandwidth} $F_s\sum v[n]^2/(\sum v[n])^2$ in Hz. It equals the bandwidth
 of a rectangular response with the same peak and integrated noise gain as the
 window response [@scipywelch]. For Welch with detrending disabled, the
 integrated PSD is the average of the window-weighted powers of its segments.

@@ -405,3 +405,17 @@ so no text, figure or code is taken from it.
 - **Analog facts in chapter 9** are proved from the differential equation with
   complex exponentials and an integrating factor, without the Laplace
   transform; only the direction the chapter uses (stable poles) is proved.
+
+## Alphabetical index
+
+The PDF has an index (`imakeidx`; `styles/index.tex`, `styles/print-index.tex`).
+Entries are `\index{...}` commands written in the chapters next to the place
+where a term is defined or explained. Pandoc drops them from HTML, where the
+search box does the job. A new term worth looking up needs its own entry.
+
+## Ghost lists
+
+Pandoc can start a list at a wrapped line that begins with `10.`, `0.`, `(c)`
+or `(@label)` inside a paragraph or list item. LaTeX reports nothing, but the
+printed numbers or letters are wrong. When rewrapping prose, keep such tokens
+away from the start of a line, and look at the lists in the PDF.

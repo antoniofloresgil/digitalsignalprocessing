@@ -10,7 +10,7 @@ pyodide:
 
 @sec-lti and @sec-z-transform analysed filters that were given. This chapter
 goes the other way: from a description of what a filter should do to its
-coefficients. The description is a **specification** in the frequency domain:
+coefficients. The description is a **specification**\index{filter!specification} in the frequency domain:
 which frequencies must pass, which must be removed, and how much error is
 tolerated. The ideal answer, a filter that passes some frequencies untouched
 and removes all others, cannot be built. Every practical design is a
@@ -61,9 +61,9 @@ $$
 |H(e^{j\omega})| \le \delta_s &\quad \text{for } \omega_s \le \omega \le \pi .
 \end{aligned}
 $$
-$[0, \omega_p]$ is the **passband**, $[\omega_s, \pi]$ the **stopband** and
-$(\omega_p, \omega_s)$ the **transition band**, where nothing is required.
-$\delta_p$ is the passband **ripple** and $-20\log_{10}\delta_s$ the stopband
+$[0, \omega_p]$ is the **passband**\index{passband}, $[\omega_s, \pi]$ the **stopband**\index{stopband} and
+$(\omega_p, \omega_s)$ the **transition band**\index{transition band}, where nothing is required.
+$\delta_p$ is the passband **ripple**\index{ripple} and $-20\log_{10}\delta_s$ the stopband
 **attenuation** in dB.
 :::
 
@@ -86,7 +86,7 @@ h[n] = \frac{1}{2\pi}\int_{-\omega_c}^{\omega_c}e^{j\omega n}d\omega = \frac{\si
 \qquad h[0] = \frac{\omega_c}{\pi}.
 $$
 It is not causal, has finite energy, and is not absolutely summable when
-$0 < \omega_c < \pi$, so the filter is not BIBO-stable.
+$0 < \omega_c < \pi$, so the filter is not BIBO-stable.\index{ideal low-pass filter}
 :::
 
 ::: {.proof}
@@ -183,7 +183,7 @@ ax.set_xlabel(r"$\omega/\pi$"); ax.set_ylabel("dB"); ax.legend()
 plt.show()
 ```
 
-The **Kaiser window** has a parameter $\beta$ that moves continuously between
+The **Kaiser window**\index{Kaiser window} has a parameter $\beta$ that moves continuously between
 these trade-offs, and empirical formulas give $\beta$ and $N$ directly from the
 specification. `signal.kaiserord` implements them.
 
@@ -225,7 +225,7 @@ period. This is what a differentiator needs (@sec-sampling).
 Let $h$ be real with length $N$ and $h[n] = s\,h[N - 1 - n]$ with $s = \pm1$.
 Then $H(e^{j\omega}) = c\,e^{-j\omega\frac{N-1}{2}}A(\omega)$ with $A$ real,
 $c = 1$ if $s = 1$ and $c = j$ if $s = -1$. Moreover, the symmetry forces these
-zeros:
+zeros:\index{linear phase!four types of FIR filter}
 
 | type | length $N$ | symmetry $s$ | forced zeros at | unsuitable for |
 |------|------|------|------|------|
@@ -297,18 +297,18 @@ impulse response is finite.
 ## Optimal FIR design
 
 Windowing is simple but not optimal: its error is largest near the band edges
-and wasted elsewhere. The **minimax** design minimises the largest weighted
+and wasted elsewhere. The **minimax**\index{minimax design} design minimises the largest weighted
 error over the bands,
 $$
 \min_{h}\ \max_{\omega \in \text{bands}} \big|\,E(\omega)\big|\,\big|A(\omega) - D(\omega)\big|,
 $$
 where $D$ is the desired response (1 in the passband, 0 in the stopband) and
-$E$ a weight. The **alternation theorem** characterises the solution: the
+$E$ a weight. The **alternation theorem**\index{alternation theorem} characterises the solution: the
 optimal error ripples with equal height and attains its maximum, with
 alternating signs, at least $L + 2$ times, where the amplitude
 $A(\omega) = \sum_{k=0}^{L}a_k\cos k\omega$ of a symmetric filter of length
 $2L + 1$ has $L + 1$ free coefficients. @thm-alternation states and proves it (see
-also Section 7.2.2 of @prandoni2008). The **Parks–McClellan** algorithm, `signal.remez`,
+also Section 7.2.2 of @prandoni2008). The **Parks–McClellan**\index{Parks--McClellan algorithm} algorithm, `signal.remez`,
 computes it. We compare it with the Kaiser method for one specification:
 passband edge $0.25\pi$, stopband edge $0.30\pi$, $\delta_p = \delta_s = 0.001$
 (60 dB).
@@ -367,11 +367,11 @@ sit close to the unit circle and produce sharp edges.
 Two of the most common IIR filters are designed with the pole–zero reasoning
 of @sec-z-transform.
 
-- The **DC blocker** removes a constant offset, such as the bias of a
+- The **DC blocker**\index{DC blocker} removes a constant offset, such as the bias of a
   microphone: a zero at $z = 1$ kills frequency 0, and a pole just inside, at
   $z = \rho$, restores the response elsewhere:
   $y[n] = x[n] - x[n-1] + \rho\,y[n-1]$, $H(z) = \frac{1 - z^{-1}}{1 - \rho z^{-1}}$.
-- The **resonator** of the *Try it* box in @sec-z-transform picks out one
+- The **resonator**\index{resonator} of the *Try it* box in @sec-z-transform picks out one
   frequency with a pair of poles near the circle.
 
 ```{python}
@@ -414,7 +414,7 @@ where a power $s^m$ means the $m$-th derivative. For the RC circuit of
 1. If $A(j\Omega) \ne 0$, the input $x(t) = e^{j\Omega t}$ has exactly one output
    of the form $c\,e^{j\Omega t}$, and $c = G(j\Omega)$.
 2. If every pole has negative real part, the equation defines a causal filter
-   that turns bounded inputs into bounded outputs.
+   that turns bounded inputs into bounded outputs.\index{filter!analog}
 :::
 
 ::: {.proof}
@@ -447,7 +447,7 @@ the appendix on continuous-time filters of @oppenheim2010.
 ::: {#def-butterworth}
 ## Butterworth low-pass prototype
 
-The **Butterworth** filter of order $N$ and cut-off $\Omega_c > 0$ is
+The **Butterworth**\index{Butterworth filter} filter of order $N$ and cut-off $\Omega_c > 0$ is
 $$
 G(s) = \frac{\Omega_c^N}{\prod_{k=1}^{N}(s - s_k)},
 \qquad s_k = \Omega_c\,e^{j\pi(2k + N - 1)/(2N)} .
@@ -482,7 +482,7 @@ monotonically: no ripple anywhere (the response is called *maximally flat*).
 ::: {#def-bilinear}
 ## Bilinear transform
 
-Given an analog filter $G(s)$ and $T > 0$, the **bilinear transform** is the
+Given an analog filter $G(s)$ and $T > 0$, the **bilinear transform**\index{bilinear transform} is the
 digital filter
 $$
 H(z) = G\!\left(\frac2T\,\frac{1 - z^{-1}}{1 + z^{-1}}\right).
@@ -511,7 +511,7 @@ $2j\sin(\omega/2)/(2\cos(\omega/2)) = j\tan(\omega/2)$.
 
 The whole analog frequency axis is squeezed into $(-\pi, \pi)$, so there is no
 aliasing, but the frequency axis is **warped**, more and more towards Nyquist.
-The remedy is **prewarping**: to place the digital cut-off at $\omega_c$, design
+The remedy is **prewarping**\index{prewarping}: to place the digital cut-off at $\omega_c$, design
 the analog prototype with $\Omega_c = \frac2T\tan(\omega_c/2)$. Then, by
 @prp-butterworth and @prp-bilinear, the digital Butterworth filter has
 $$
@@ -555,8 +555,8 @@ plt.show()
 
 ### Classic designs
 
-Besides Butterworth, two other prototypes are in common use: **Chebyshev**
-(ripple in one band) and **elliptic** (ripple in both, the steepest for a given
+Besides Butterworth, two other prototypes are in common use: **Chebyshev**\index{Chebyshev filter}
+(ripple in one band) and **elliptic**\index{elliptic filter} (ripple in both, the steepest for a given
 order). All are mapped to digital filters by the bilinear transform with
 prewarping; see also Section 7.3 of @prandoni2008. SciPy does all this: the
 functions `buttord`, `cheb1ord` and `ellipord` find the minimum order for a
@@ -609,7 +609,7 @@ unconditionally stable.**
 A sharper frequency response does not come free: the step response
 (@def-step-response) rings more and takes longer to settle. When the shape of
 the waveform matters, as in measurements or in the symbols of a modem, a lower
-order or a design made for the time domain is preferable. The **Bessel** filter
+order or a design made for the time domain is preferable. The **Bessel**\index{Bessel filter} filter
 approximates a constant group delay and hardly overshoots.
 
 ```{python}
@@ -634,9 +634,9 @@ assert over[0] < over[1] < over[2], "the overshoots are not in the expected orde
 ## Structures and numerical precision
 
 A transfer function can be implemented in many ways that are equivalent in
-exact arithmetic and very different with finite precision. The **direct form**
+exact arithmetic and very different with finite precision. The **direct form**\index{direct form}
 uses the coefficients $b_k$, $a_k$ of the CCDE as they are. The **cascade
-form** factors $H(z)$ into **second-order sections** (SOS), each with two poles
+form**\index{cascade form} factors $H(z)$ into **second-order sections** (SOS), each with two poles
 and two zeros, and runs them one after the other.
 
 The difference shows up as soon as coefficients are stored with finite

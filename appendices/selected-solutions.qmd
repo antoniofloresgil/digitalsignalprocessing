@@ -121,11 +121,12 @@ because the new $1.6\pi$ wraps to $-0.4\pi$.
 ## Images {#sec-solution-14}
 
 **Exercise 1.** The pattern is constant where $km+ln$ is constant, so the
-stripes are lines perpendicular to the vector $(k,l)$ of (rows, columns).
-Consecutive crests differ by one cycle, $km+ln$ changing by 64, and the
-distance between those parallel lines is $64/\sqrt{k^2+l^2}$ pixels. For
-$(k,l)=(6,3)$ this is 9.54 pixels, and along the direction of $(6,3)$ one
-crest is followed by the next after that distance.
+stripes are lines perpendicular to the vector $(k,l)$ of (rows, columns). With
+rows counted downwards and $k,l>0$, they rise to the right at an angle
+$\arctan(l/k)$ from the horizontal. Consecutive crests differ by one cycle,
+$km+ln$ changing by 64, so the distance between them is
+$64/\sqrt{k^2+l^2}$ pixels. For $(k,l)=(6,3)$ this is an angle of
+$26.6^\circ$ and a distance of 9.54 pixels.
 
 ```{python}
 import numpy as np
@@ -174,13 +175,11 @@ To estimate the correction, assume the original centred I and Q have equal
 power and zero covariance. The coefficient of $I$ in $Q'$ is then
 $\widehat a=\mathbb{E}[IQ']/\mathbb{E}[I^2]$. The positive coefficient of $Q$
 is $\widehat b=\sqrt{\mathbb{E}[(Q'-\widehat a I)^2]/\mathbb{E}[I^2]}$.
-Subtract $\widehat a I$ and divide by $\widehat b$. A complex tone on a
-DFT bin verifies both results. Field estimates need a signal or calibration
-capture that satisfies the equal-power and zero-covariance assumptions.
+Subtract $\widehat a I$ and divide by $\widehat b$. A tone on a DFT bin checks
+both results; field data must satisfy the same two assumptions.
 
 ```{python}
 import numpy as np
-
 size_iq, bin_iq = 1024, 113
 z_iq = np.exp(2j * np.pi * bin_iq * np.arange(size_iq) / size_iq)
 gain_iq, phase_iq = 1.05, np.deg2rad(3)

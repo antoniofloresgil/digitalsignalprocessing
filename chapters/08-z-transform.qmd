@@ -4,9 +4,9 @@ The leaky integrator of @sec-lti computed an infinitely long convolution with
 one multiplication and one addition per sample, because it was written as a
 **recursion**. Every practical IIR filter works this way. This chapter studies
 recursive filters, defined by **difference equations**, with the tool designed
-for them: the **z-transform**. It turns delays into powers of a variable $z$,
+for them: the **z-transform**\index{z-transform@$z$-transform}. It turns delays into powers of a variable $z$,
 convolutions into products and difference equations into ratios of
-polynomials. The roots of those polynomials, the **poles** and **zeros**, tell
+polynomials. The roots of those polynomials, the **poles**\index{poles} and **zeros**\index{zeros}, tell
 at a glance whether a filter is stable and what its frequency response looks
 like.
 
@@ -52,7 +52,7 @@ def zplane(ax, b, a, title=None):
 ::: {#def-ccde}
 ## Difference equation
 
-A **constant-coefficient difference equation** (CCDE) relates an input $x$ and
+A **constant-coefficient difference equation**\index{difference equation!constant-coefficient} (CCDE) relates an input $x$ and
 an output $y$ by
 $$
 \sum_{k=0}^{K} a_k\,y[n - k] = \sum_{k=0}^{M} b_k\,x[n - k], \qquad a_0 = 1 .
@@ -61,7 +61,7 @@ Solved for $y[n]$, it is an algorithm:
 $$
 y[n] = \sum_{k=0}^{M}b_k\,x[n - k] - \sum_{k=1}^{K}a_k\,y[n - k].
 $$
-With **initial rest**, meaning $x[n] = y[n] = 0$ for $n$ before the input starts,
+With **initial rest**\index{initial rest}, meaning $x[n] = y[n] = 0$ for $n$ before the input starts,
 each output depends only on values already computed.
 :::
 
@@ -102,7 +102,7 @@ $$
 X(z) = \sum_{n=-\infty}^{\infty}x[n]\,z^{-n},
 $$
 defined for the complex numbers $z$ where the series converges absolutely. That
-set is the **region of convergence** (ROC).
+set is the **region of convergence**\index{region of convergence} (ROC).
 :::
 
 Since $|x[n]z^{-n}| = |x[n]|\,|z|^{-n}$, convergence depends only on $|z|$, so
@@ -171,7 +171,7 @@ right side is $(b_0, \dots, b_M)$. Taking z-transforms with @prp-z-properties
 gives $A(z)H(z) = B(z)$.
 :::
 
-$H(z)$ is the **transfer function**. Reading it off a difference equation
+$H(z)$ is the **transfer function**\index{transfer function}. Reading it off a difference equation
 takes no computation at all: each delay $k$ becomes $z^{-k}$. Multiplying
 numerator and denominator by $z^{\max(K, M)}$ makes them polynomials in $z$.
 Their roots are the **zeros** and **poles** of the filter.
@@ -185,7 +185,7 @@ $$
 h[n] = \sum_{i=1}^{K} c_i\,p_i^n\,u[n] + f[n]
 $$
 for some constants $c_i \ne 0$ and a finite sequence $f$ (zero if $M < K$). The
-filter is BIBO-stable if and only if every pole satisfies $|p_i| < 1$.
+filter is BIBO-stable if and only if every pole satisfies $|p_i| < 1$.\index{stability!poles}
 :::
 
 ::: {.proof}
@@ -242,7 +242,7 @@ but not a stable filter.
 
 ### Second-order sections: the stability triangle
 
-Filters are usually built from **second-order sections**, with
+Filters are usually built from **second-order sections**\index{second-order sections}, with
 $A(z) = 1 + a_1z^{-1} + a_2z^{-2}$ and real coefficients. For them stability can
 be read from $a_1$ and $a_2$ without computing any root.
 
@@ -253,7 +253,7 @@ Let $a_1, a_2$ be real. Both roots of $P(z) = z^2 + a_1z + a_2$ satisfy
 $|z| < 1$ if and only if
 $$
 |a_2| < 1 \quad\text{and}\quad |a_1| < 1 + a_2 .
-$$
+$$\index{stability!triangle}
 :::
 
 ::: {.proof}
@@ -298,7 +298,7 @@ ax.set_xlabel("$a_1$"); ax.set_ylabel("$a_2$")
 plt.show()
 ```
 
-This is the second-order case of the **Jury criterion**, which treats any
+This is the second-order case of the **Jury criterion**\index{Jury criterion}, which treats any
 degree [@jury1964]; we will only need this one.
 
 ## Reading a frequency response from poles and zeros
@@ -412,7 +412,7 @@ This section describes exactly that freedom.
 ::: {#def-all-pass}
 ## All-pass filter
 
-A stable filter is **all-pass** if $|H(e^{j\omega})| = 1$ for every $\omega$. It
+A stable filter is **all-pass**\index{filter!all-pass} if $|H(e^{j\omega})| = 1$ for every $\omega$. It
 changes the phase of each sinusoid and leaves its amplitude alone.
 :::
 
@@ -441,7 +441,7 @@ outside the circle.
 ::: {#def-minimum-phase}
 ## Minimum-phase filter
 
-A causal rational filter is **minimum phase** if all its poles and all its zeros
+A causal rational filter is **minimum phase**\index{minimum phase} if all its poles and all its zeros
 are inside the unit circle. Then it is stable, and so is its causal inverse
 $A(z)/B(z)$ when $b_0 \ne 0$.
 :::

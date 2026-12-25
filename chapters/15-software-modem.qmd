@@ -5,7 +5,7 @@ aliases:
 
 # Project: A Software Modem {#sec-modem}
 
-This chapter puts the whole book to work. We build a **modem**
+This chapter puts the whole book to work. We build a **modem**\index{modem}
 (modulator–demodulator) in software: a transmitter that turns a text message
 into a sound-like signal that fits through a telephone line, a simulated line
 that filters, delays, distorts and adds noise, and a receiver that recovers the
@@ -76,12 +76,12 @@ def telephone_line(s, delay, noise_var, noise_rng=rng):
 
 The transmitter sends one **symbol** every $T = 1/1000$ s, that is, 1000 symbols
 per second (*baud*). Each symbol is a complex number from a finite
-**constellation**; the real and imaginary parts will become the amplitudes of a
+**constellation**\index{constellation}; the real and imaginary parts will become the amplitudes of a
 cosine and a sine at the carrier frequency, exactly the pair of
 @sec-complex-numbers. With 4 points (QPSK) each symbol carries 2 bits; with the
-16 points of **16-QAM**, a $4\times4$ grid, it carries 4.
+16 points of **16-QAM**\index{quadrature amplitude modulation (QAM)}, a $4\times4$ grid, it carries 4.
 
-The bits are assigned to the points with a **Gray code**: neighbouring points
+The bits are assigned to the points with a **Gray code**\index{Gray code}: neighbouring points
 differ in exactly one bit, so the most likely error, choosing a neighbour,
 costs a single bit. The constellations are scaled to average symbol energy
 $E_s = \mathbb{E}[|a|^2] = 1$.
@@ -152,8 +152,8 @@ value at $kK$ is the stated sum. It equals $a_k$ for all sequences exactly when
 the coefficient of $a_m$ is $\delta[k - m]$.
 :::
 
-The condition $p[mK] = \delta[m]$ is the **Nyquist criterion**. The standard
-solution is the **raised-cosine** pulse $p$, with a parameter $\beta \in [0, 1]$, the
+The condition $p[mK] = \delta[m]$ is the **Nyquist criterion**\index{Nyquist criterion}. The standard
+solution is the **raised-cosine**\index{raised-cosine pulse} pulse $p$, with a parameter $\beta \in [0, 1]$, the
 *roll-off*, that sets the bandwidth to $(1 + \beta)/(2T)$ Hz, only a fraction
 $\beta$ more than the minimum $1/(2T)$. Its "square root", the
 **root-raised-cosine** (RRC) pulse $g$, is used at both ends, so that the
@@ -317,7 +317,7 @@ assert np.allclose([noise.real.var(), noise.imag.var()], sigma2, rtol=0.08), (
 ### Eye diagram and decisions
 
 Overlaying many symbol periods of the matched-filter output gives the **eye
-diagram**, a classic oscilloscope view of a link. At the sampling instant the
+diagram**\index{eye diagram}, a classic oscilloscope view of a link. At the sampling instant the
 traces converge to the constellation levels, and the vertical opening of the
 "eye" shows the margin against noise.
 
@@ -352,7 +352,7 @@ $\nu$ complex Gaussian noise whose real and imaginary parts are independent with
 variance $N_0/2$, then each bit is wrong with probability
 $$
 P_b = \mathcal{Q}\left(\sqrt{2E_b/N_0}\right), \qquad E_b = E_s/2 = 1/2 .
-$$
+$$\index{bit error rate}
 :::
 
 ::: {.proof}
@@ -443,7 +443,7 @@ $z_ka_k^*$ is the phase error at symbol $k$. A phase offset $\theta$ and a
 frequency offset $\Delta\omega$ per symbol make it grow linearly,
 $\theta + \Delta\omega\,k$, plus noise, so a **least-squares line** through the measured
 phases (@prp-least-squares) estimates both. After the preamble, the receiver
-keeps tracking with a **phase-locked loop** (PLL): it rotates each new sample by
+keeps tracking with a **phase-locked loop**\index{phase-locked loop} (PLL): it rotates each new sample by
 the current phase estimate, decides the symbol, measures the remaining phase
 error $e_k = \arg(z_k\hat a_k^*)$ against the decision, and corrects its phase and
 frequency estimates by small fractions of $e_k$:
@@ -553,7 +553,7 @@ plt.show()
 The modem transfers 4000 bits per second through a channel of about 3 kHz,
 with no errors at this noise level. Real voice-band modems reached about ten
 times more, using the same principles plus three refinements that make good
-projects: **adaptive equalisation**, which learns and inverts the distortion
+projects: **adaptive equalisation**\index{equalisation, adaptive}, which learns and inverts the distortion
 of the line; **channel coding**, which adds redundancy to correct errors
 [@shannon1948]; and **trellis-coded modulation**, which combines the two
 previous ideas with larger constellations.
@@ -612,7 +612,7 @@ Each stretch of cable also adds noise. We model the link as follows.
 A symbol $s_0 \in \{-1, +1\}$ is sent through $K$ stages. Stage $k$ receives
 $r_k = a\,s_{k-1} + w_k$, where $0 < a < 1$ is the attenuation of the cable and
 the noise values $w_1, \dots, w_K$ are independent Gaussian random variables
-with mean 0 and variance $\sigma^2$. Then:
+with mean 0 and variance $\sigma^2$. Then:\index{repeater}
 
 - an **analog repeater** amplifies: $s_k = r_k / a$;
 - a **digital repeater** regenerates: $s_k = +1$ if $r_k \geq 0$ and $s_k = -1$
@@ -732,12 +732,13 @@ it; this is the domain of information theory [@shannon1948]. The frame measureme
 ## How fast can a telephone line go?
 
 A link has the band from 300 to 3400 Hz and a signal-to-noise ratio of 30 dB.
-We use QAM with roll-off $\beta = 0.35$. What bit rate do 16 symbols allow?
+We use QAM with roll-off $\beta = 0.35$. What bit rate does a
+constellation of 16 points allow?
 
 **Solution.** A pulse with roll-off $\beta$ and symbol rate $R_s$ occupies a
 band of $(1 + \beta)R_s$ around the carrier. It must fit in 3100 Hz, so
-$R_s \le 3100/1.35 = 2296$ symbols per second. Sixteen symbols carry 4 bits
-each: at most $9.2$ kbit/s. For comparison, Shannon's capacity
+$R_s \le 3100/1.35 = 2296$ symbols per second. With 16 points each symbol carries
+4 bits: at most $9.2$ kbit/s. For comparison, Shannon's capacity
 [@shannon1948], $B\log_2(1 + \text{SNR})$, is about $30.9$ kbit/s. The
 difference is what larger constellations and error-correcting codes try to
 recover.

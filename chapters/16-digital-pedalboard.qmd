@@ -180,7 +180,7 @@ exact factor of two.
 Pluck a string and a disturbance travels along it, reflects at the ends, and
 comes back: after one round trip the string repeats itself, which is why it has
 a pitch. Each round trip loses some energy, mostly in the high frequencies, which
-is why the sound dies away and gets duller. Digitally, a **delay line** of $D$
+is why the sound dies away and gets duller. Digitally, a **delay line**\index{delay line} of $D$
 samples stores the round trip, and a **loss filter** closes the loop:
 $$
 y[n] = x[n] + g\,\frac{y[n-D] + y[n-D-1]}{2}.
@@ -210,7 +210,7 @@ Then (a) $|a| < 1$, so that $A$ is causal and stable; (b)
 $|A(e^{j\omega})| = 1$ for every $\omega$; (c)
 $A(e^{j\omega_0}) = e^{-j\omega_0\delta}$: at $\omega_0$ the filter delays by
 *exactly* $\delta$ samples; and (d) $|a + w| \le |1 + a\,w|$ for every complex $w$
-with $|w| \le 1$.
+with $|w| \le 1$.\index{filter!fractional-delay}
 :::
 
 ::: {.proof}
@@ -257,7 +257,7 @@ and compute $a$ from @prp-allpass-delay with $\omega_0 = 2\pi f_0/F_s$.
 ::: {#prp-string}
 ## The digital string
 
-Let $0 < g < 1$, $|a| < 1$ and $D \ge 1$ an integer. Then:
+Let $0 < g < 1$, $|a| < 1$ and $D \ge 1$ an integer. Then:\index{plucked-string model}
 
 a. **Stability.** All the poles of $H$ have modulus less than 1.
 b. **Resonances.** For every $\omega$,
@@ -435,7 +435,7 @@ You can edit the code above (`t60`, the score, the pitch) and run it again.
 @fig-pedal-note shows one note in both domains. The waveform (left) starts as
 the triangle of the pluck with some noise on top and settles into a periodic pattern
 that decays;
-the spectrum (right) is a **comb** of lines at the multiples of $f_0$, each
+the spectrum (right) is a **comb**\index{filter!comb} of lines at the multiples of $f_0$, each
 broadened by its own decay rate. The dashed curve is $|H(e^{j\omega})|$, computed
 from the filter: the measured lines have its peaks, as they must, since the note is
 $H$ applied to the pluck, whose spectrum is smooth.
@@ -542,7 +542,7 @@ Exercise 3.
 
 ## Stage 3: the tuner {#sec-pedalboard-tuner}
 
-A tuner reports the pitch of a note as a note name and the number of **cents**
+A tuner reports the pitch of a note as a note name and the number of **cents**\index{cent}
 by which it is sharp or flat: $c = 1200\log_2(f/f_{\text{ref}})$, where
 $f_{\text{ref}}$ is the equal-tempered frequency of the nearest note. We build it
 in two steps: a coarse estimate from the autocorrelation, which is robust, and a
@@ -605,7 +605,7 @@ result by $k$: a relative error is the same for the harmonic and for the
 fundamental, and the strongest line has the best signal-to-noise ratio.
 How good can any estimator be? For $N$ samples of $A\cos(\omega_0n + \varphi) + w[n]$
 with independent Gaussian noise of variance $\sigma^2$ and unknown amplitude
-and phase, the **Cramér–Rao bound** gives a lower bound on the variance of an
+and phase, the **Cramér–Rao bound**\index{Cramér--Rao bound} gives a lower bound on the variance of an
 unbiased frequency estimate. Away from DC and Nyquist, its large-$N$
 approximation is [@kay1993]
 $$
@@ -691,7 +691,7 @@ inharmonic partials requires a separate test.
 ### The tuner on a melody: onsets
 
 To tune a melody we need to know where each note starts. A simple **onset
-detector** looks at the part of the signal above 1.5 kHz, where the sharp attack of a
+detector**\index{onset detection} looks at the part of the signal above 1.5 kHz, where the sharp attack of a
 pluck stands out and the tails of the previous notes are weak (in the whole signal,
 neighbouring notes beat against each other and make the energy fluctuate). It
 measures the energy of 10 ms frames in dB and flags a frame when the energy has risen
@@ -760,7 +760,7 @@ for detune in (-30, -10, 0, 7, 25):                   # cents
 
 ### An equaliser
 
-A **peaking equaliser** boosts or cuts a band around a centre frequency $f_c$,
+A **peaking equaliser**\index{equalisation, peaking} boosts or cuts a band around a centre frequency $f_c$,
 leaving the rest of the spectrum alone. Its transfer function is a ratio of two
 second-order polynomials with the same centre frequency and slightly different
 bandwidths: where the numerator "wins" the gain exceeds 1, where the denominator
@@ -851,7 +851,7 @@ assert abs(cents(f_eq, 220.0)) < 1.0, "the equaliser detuned the note"
 
 ### Distortion with reduced aliasing {#a-distortion-without-aliases}
 
-A distortion pedal passes the signal through a **non-linear, memoryless** curve.
+A distortion pedal passes the signal through a **non-linear, memoryless**\index{non-linearity} curve.
 Take the smooth saturation $s(v) = \tanh(\gamma v)$ with a drive $\gamma$: small
 signals are amplified by $\gamma$, large ones are squashed to $\pm1$, and a sine
 becomes a rounded square wave. Unlike a filter, a non-linearity *creates* new
@@ -986,7 +986,7 @@ A room adds to every sound an enormous number of delayed and attenuated copies.
 @schroeder1962 observed that two simple blocks reproduce the effect: **comb
 filters**, which create a train of decaying echoes, and **all-pass filters**,
 which thicken the echoes without changing the colour of the sound. A **feedback
-comb** with delay $M$ is $y[n] = x[n] + g\,y[n - M]$, and a **Schroeder all-pass**
+comb** with delay $M$ is $y[n] = x[n] + g\,y[n - M]$, and a **Schroeder all-pass**\index{reverberation}
 is $H(z) = (z^{-M} - g)/(1 - g\,z^{-M})$.
 
 ::: {#prp-comb}
@@ -1110,7 +1110,7 @@ samples, taken every $H_a$ samples, and to paste them back with overlap
 every $H_s = \rho H_a$ samples, windowed so that the overlaps add up to one. If
 $H_a$ and $H_s$ differ, the frames meet at the wrong phase, and a periodic
 signal sounds rough: the overlap of two cosines out of phase cancels. The
-fix of @verhelst1993 is **WSOLA** (*waveform-similarity overlap-add*): each frame
+fix of @verhelst1993 is **WSOLA**\index{WSOLA} (*waveform-similarity overlap-add*): each frame
 is taken not exactly at its nominal position but within $\pm\tau$ samples of it, at
 the position whose beginning best continues the previous frame, found by
 cross-correlation. We pitch-shift by an interval $p/q$ by combining resampling by

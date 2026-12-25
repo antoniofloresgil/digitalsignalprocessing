@@ -45,8 +45,8 @@ plt.rcParams["figure.figsize"] = (7, 3)
 For $\mathbf{x}, \mathbf{y} \in \mathbb{R}^N$, with components $x[n]$ and $y[n]$,
 $n = 0, \dots, N-1$:
 
-- the **inner product** is $\langle \mathbf{x}, \mathbf{y}\rangle = \sum_{n=0}^{N-1} x[n]\,y[n]$;
-- the **norm** is $\|\mathbf{x}\| = \sqrt{\langle \mathbf{x}, \mathbf{x}\rangle}$;
+- the **inner product**\index{inner product} is $\langle \mathbf{x}, \mathbf{y}\rangle = \sum_{n=0}^{N-1} x[n]\,y[n]$;
+- the **norm**\index{norm} is $\|\mathbf{x}\| = \sqrt{\langle \mathbf{x}, \mathbf{x}\rangle}$;
 - the **distance** between $\mathbf{x}$ and $\mathbf{y}$ is $\|\mathbf{x} - \mathbf{y}\|$.
 :::
 
@@ -66,7 +66,7 @@ the norm is `np.linalg.norm(x)`.
 
 For all $\mathbf{x}, \mathbf{y} \in \mathbb{R}^N$,
 $|\langle\mathbf{x}, \mathbf{y}\rangle| \le \|\mathbf{x}\|\,\|\mathbf{y}\|$, with
-equality if and only if one of the vectors is a multiple of the other.
+equality if and only if one of the vectors is a multiple of the other.\index{Cauchy--Schwarz inequality}
 :::
 
 ::: {.proof}
@@ -90,7 +90,7 @@ $$
 $$
 
 defines the **angle** $\theta$ between them. In data science it is called the
-**cosine similarity**. It is 1 when one signal is a positive multiple of the
+**cosine similarity**\index{cosine similarity}. It is 1 when one signal is a positive multiple of the
 other, $-1$ when it is a negative multiple, and 0 when they are
 **orthogonal**. Unlike the distance, it does not depend on the loudness of
 either signal.
@@ -145,7 +145,7 @@ Vectors $\mathbf{x}, \mathbf{y}$ are **orthogonal**, written
 $\mathbf{x} \perp \mathbf{y}$, if $\langle\mathbf{x},\mathbf{y}\rangle = 0$. A set
 $\{\mathbf{e}_0, \dots, \mathbf{e}_{K-1}\}$ is **orthonormal** if
 $\langle\mathbf{e}_j,\mathbf{e}_k\rangle = 1$ when $j = k$ and $0$ otherwise. An
-orthonormal set with $N$ elements in $\mathbb{R}^N$ is an **orthonormal basis**.
+orthonormal set with $N$ elements in $\mathbb{R}^N$ is an **orthonormal basis**\index{basis!orthonormal}.
 :::
 
 ::: {#prp-pythagoras}
@@ -196,7 +196,7 @@ system. Two bases matter in this book.
 - **Oscillating bases**, whose vectors are sampled sinusoids of increasing
   frequency. The coefficients then say *how much of each frequency* the signal
   contains. The discrete Fourier basis of @sec-dft is the most important one.
-  Here we use a real relative, the orthonormal **discrete cosine transform**
+  Here we use a real relative, the orthonormal **discrete cosine transform**\index{discrete cosine transform (DCT)}
   (DCT) basis, which SciPy provides.
 
 ::: {#def-dct-basis}
@@ -301,7 +301,7 @@ general operation: projecting onto a subspace.
 ## Best approximation
 
 Let $W \subseteq \mathbb{R}^N$ be a subspace with orthonormal basis
-$\mathbf{e}_0, \dots, \mathbf{e}_{K-1}$, and define the **orthogonal projection**
+$\mathbf{e}_0, \dots, \mathbf{e}_{K-1}$, and define the **orthogonal projection**\index{projection, orthogonal}
 $$
 P\mathbf{x} = \sum_{k=0}^{K-1}\langle\mathbf{x},\mathbf{e}_k\rangle\,\mathbf{e}_k .
 $$
@@ -339,7 +339,7 @@ A^{\mathsf T}(\mathbf{y} - A\mathbf{c}) = \mathbf{0}
 A^{\mathsf T}A\,\mathbf{c} = A^{\mathsf T}\mathbf{y}
 \qquad\text{(normal equations)},
 $$
-and this system has exactly one solution.
+and this system has exactly one solution.\index{least squares}
 :::
 
 ::: {.proof}
@@ -448,7 +448,7 @@ geometry above (Cauchy–Schwarz, Pythagoras, projections onto subspaces with a
 finite orthonormal basis) holds without change. Infinite orthonormal bases need
 one more ingredient, the convergence of infinite expansions, which requires
 the space to be *complete*; $\ell^2(\mathbb{Z})$ is, and it is the standard
-example of a **Hilbert space**. @sec-ap-hilbert proves the completeness
+example of a **Hilbert space**\index{Hilbert space}. @sec-ap-hilbert proves the completeness
 (@thm-l2-complete) and the theory of infinite orthonormal expansions
 (@thm-hilbert-basis); Chapter 3 of @prandoni2008 develops the general setting. We will only need the standard basis $\{\mathcal{S}^k\delta\}$,
 for which the expansion is the reproducing formula.
@@ -461,12 +461,12 @@ every shift gives a whole sequence of inner products.
 ::: {#def-correlation}
 ## Cross-correlation and autocorrelation
 
-For $x, y \in \ell^2(\mathbb{Z})$, the **cross-correlation** is the sequence
+For $x, y \in \ell^2(\mathbb{Z})$, the **cross-correlation**\index{cross-correlation} is the sequence
 $$
 r_{xy}[k] = \sum_{n=-\infty}^{\infty} x[n + k]\, y[n] = \langle \mathcal{S}^{-k}x, y\rangle,
 \qquad k \in \mathbb{Z},
 $$
-and the **autocorrelation** is $r_{xx}$.
+and the **autocorrelation**\index{autocorrelation} is $r_{xx}$.
 :::
 
 By @prp-l2-inner-product every value exists. Read $r_{xy}[k]$ as "the

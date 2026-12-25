@@ -7,7 +7,7 @@ converter samples at several megahertz internally and delivers 48 kHz. This
 chapter studies the two elementary rate changes of @sec-discrete-time-signals,
 down-sampling and up-sampling, in the frequency domain, combines them into
 rational rate changes, shows how to implement them efficiently, and ends with
-**oversampling**, the trick that lets cheap converters reach high resolution.
+**oversampling**\index{oversampling}, the trick that lets cheap converters reach high resolution.
 It follows Chapter 11 of @prandoni2008.
 
 By the end of the chapter you should be able to:
@@ -63,7 +63,7 @@ shifted copies are added. If $X$ is zero outside $|\omega| < \pi/M$, the stretch
 copies do not overlap and nothing is lost. Otherwise they overlap: this is the
 aliasing of @sec-sampling, since down-sampling is sampling again at a lower
 rate. To down-sample a general signal, first remove everything above $\pi/M$
-with a low-pass filter; the combination is a **decimator**.
+with a low-pass filter; the combination is a **decimator**\index{decimator}.
 
 ```{python}
 #| label: fig-decimation
@@ -115,7 +115,7 @@ $[-\pi/L, \pi/L]$, and since $X(e^{j\omega L})$ has period $2\pi/L$, $L - 1$
 are what creates them. An ideal low-pass filter with cut-off $\pi/L$ and gain $L$
 removes the images; its output is the signal with the zeros replaced by the
 values that sinc interpolation (@sec-sampling) would give at those points. The
-combination is an **interpolator**, and the gain $L$ compensates for the
+combination is an **interpolator**\index{interpolator}, and the gain $L$ compensates for the
 $L - 1$ zeros in every $L$ samples.
 
 ```{python}
@@ -195,7 +195,7 @@ move filters across rate changers and avoid that waste.
 ## Noble identities
 
 Let $G(z)$ be the transfer function of an LTI filter, so that $G(z^M)$ is the
-same filter with its impulse response up-sampled by $M$. Then:
+same filter with its impulse response up-sampled by $M$. Then:\index{noble identities}
 
 1. filtering with $G(z^M)$ and then down-sampling by $M$ equals down-sampling
    by $M$ and then filtering with $G(z)$;
@@ -204,14 +204,14 @@ same filter with its impulse response up-sampled by $M$. Then:
 :::
 
 ::: {.proof}
-(1) The impulse response of $G(z^M)$ is $g_M[k] = g[k/M]$ when $M$ divides $k$, else
-0. Then $\big(\mathcal{D}_M(g_M * x)\big)[n] = \sum_kg_M[k]x[Mn - k] = \sum_ig[i]x[M(n - i)] = \big(g * \mathcal{D}_Mx\big)[n]$.
+(1) The impulse response of $G(z^M)$ is $g_M[k] = g[k/M]$ when $M$ divides $k$,
+else 0. Then $\big(\mathcal{D}_M(g_M * x)\big)[n] = \sum_kg_M[k]x[Mn - k] = \sum_ig[i]x[M(n - i)] = \big(g * \mathcal{D}_Mx\big)[n]$.
 (2) $\big(g_L * \mathcal{U}_Lx\big)[n] = \sum_ig[i](\mathcal{U}_Lx)[n - Li]$, which is
 $\sum_ig[i]x[n/L - i] = (g * x)[n/L]$ when $L$ divides $n$, and 0 otherwise, since
 $n - Li$ is then never a multiple of $L$.
 :::
 
-Now split any filter $h$ into its $M$ **polyphase components**,
+Now split any filter $h$ into its $M$ **polyphase components**\index{polyphase decomposition},
 $e_r[i] = h[Mi + r]$ for $r = 0, \dots, M-1$. Grouping the terms of $H(z)$ by the
 remainder of their index modulo $M$ gives
 $$
